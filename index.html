@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beep Boop Python</title>
+<meta name="claude:search" content="A gamified, browser-based Python course for beginners moving from Scratch blocks to typed code. Students solve short coding missions, answer quick checks and earn points, with Python running right in the browser. It includes Scratch-versus-Python comparisons and a virtual robot hub with a light matrix, center light, buttons and speaker. Similar to a coding bootcamp or kids' programming game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<style>
+/*
+VOICE: cheerful robotics workshop for 11-year-olds; bold and clear, never babyish.
+IDEA: a workbench where every mission is a numbered build card and a practice robot hub sits beside your code.
+PICTURE: the code editor plus a live 5x5 light-matrix hub, the working thing itself.
+COLOUR and TYPE: electric blue field, sunshine yellow for points, mint green for success; Fredoka titles, Nunito body, JetBrains Mono code.
+LAYOUT: blue sidebar map of worlds at left, lesson then mission stacked at right; stacks below 900px.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1330);--ink:light-dark(#141a33,#eef1ff);--soft:light-dark(#5a6283,#a9b1d6);
+--panel:light-dark(#f1f4ff,#151d45);--line:light-dark(#dfe4f7,#26306a);
+--blue:#2350ff;--blue2:light-dark(#1838c9,#1a2a8c);--side:light-dark(#2350ff,#121a52);
+--yellow:#ffd23f;--mint:#17c37b;--coral:#ff5d73;--code:#0f1733}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.1;margin:0;text-wrap:balance;font-weight:600}
+button{font:inherit;cursor:pointer}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em;background:var(--panel);border:1px solid var(--line);padding:1px 6px;border-radius:6px;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.app{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
+/* sidebar */
+.side{background:var(--side);color:#fff;padding:18px 16px 30px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.logo{display:flex;gap:10px;align-items:center;user-select:none;cursor:default}
+.logo h1{font-size:24px;font-weight:700}
+.logo small{display:block;font:600 13px Nunito;opacity:.8}
+.player{margin:18px 0 14px;background:rgba(255,255,255,.12);border-radius:16px;padding:14px}
+.player .who{display:flex;gap:10px;align-items:center;font-weight:800}
+.player .who button{margin-left:auto;background:none;border:0;color:#fff;opacity:.7;font-size:13px;text-decoration:underline;padding:4px}
+.pts{font:700 44px/1 Fredoka;color:var(--yellow);margin-top:8px;display:flex;align-items:baseline;gap:6px}
+.pts span{font:700 15px Nunito;color:#fff;opacity:.85}
+.rank{font-weight:800;margin-top:6px}
+.bar{height:10px;background:rgba(255,255,255,.2);border-radius:9px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--yellow);border-radius:9px;transition:width .6s}
+.next{font-size:13px;opacity:.85;margin-top:4px}
+.world{margin-top:14px}
+.world h3{font-size:14px;font-family:Nunito;font-weight:800;opacity:.75;margin:0 0 6px 4px}
+.lv{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#fff;padding:7px 8px;border-radius:10px;font-weight:700;font-size:15px;min-height:40px}
+.lv:hover{background:rgba(255,255,255,.12)}
+.lv.on{background:#fff;color:var(--blue2)}
+.lv.locked{opacity:.45;cursor:not-allowed}
+.lv .dot{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px Fredoka;background:rgba(255,255,255,.18)}
+.lv.on .dot{background:var(--blue);color:#fff}
+.lv.done .dot{background:var(--mint);color:#fff}
+.lv .xp{margin-left:auto;font-size:12px;opacity:.8}
+/* main */
+main{padding:22px clamp(16px,3vw,40px) 80px;max-width:1180px;width:100%}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.status{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
+.status i{width:10px;height:10px;border-radius:50%;background:#f5a524;animation:pulse 1s infinite alternate}
+.status.ok i{background:var(--mint);animation:none}
+.status.bad i{background:var(--coral);animation:none}
+@keyframes pulse{to{opacity:.3}}
+.crumb{color:var(--soft);font-weight:800;font-size:14px}
+.lv-head{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.lv-head h1{font-size:clamp(28px,3.4vw,42px)}
+.worth{background:var(--yellow);color:#2b2100;font:700 16px Fredoka;padding:8px 14px;border-radius:12px;white-space:nowrap}
+.worth.got{background:var(--mint);color:#fff}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:22px;margin-bottom:10px}
+.learn p{margin:0 0 10px;max-width:72ch}
+.vocab{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.vocab span{background:var(--bg);border:2px solid var(--blue);border-radius:12px;padding:6px 10px;font-size:14px}
+.vocab b{color:var(--blue);margin-right:4px}
+:root[data-theme=dark] .vocab b{color:#8fa4ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .vocab b{color:#8fa4ff}}
+.compare{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);gap:8px;align-items:stretch}
+.compare>div{border-radius:14px;padding:14px;background:var(--bg);border:1px solid var(--line)}
+.compare h3{font-size:16px;margin-bottom:10px;font-family:Nunito;font-weight:800;color:var(--soft)}
+.compare .arr{background:none;border:0;display:grid;place-items:center;font:700 26px Fredoka;color:var(--blue)}
+.pyshow{margin:0;background:var(--code);color:#e6ebff;border-radius:10px;padding:12px 14px;font:14px/1.6 "JetBrains Mono",monospace;overflow-x:auto;white-space:pre}
+.btn{border:0;border-radius:12px;padding:10px 16px;font-weight:800;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+.btn.run{background:var(--mint);color:#fff;font-size:17px;padding:10px 22px;box-shadow:0 4px 0 #0e8a55}
+.btn.run:active{transform:translateY(2px);box-shadow:0 2px 0 #0e8a55}
+.btn.stop{background:var(--coral);color:#fff;box-shadow:0 4px 0 #c43a4e}
+.btn.ghost{background:var(--bg);color:var(--ink);border:2px solid var(--line)}
+.btn.ghost:hover{border-color:var(--blue)}
+.btn.yel{background:var(--yellow);color:#2b2100;box-shadow:0 4px 0 #caa21f}
+.btn.blue{background:var(--blue);color:#fff;box-shadow:0 4px 0 #1530b0}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.small{font-size:13px;color:var(--soft)}
+/* scratch blocks */
+.stack{display:flex;flex-direction:column;align-items:flex-start;gap:0}
+.blk{color:#fff;font:700 14px/1.3 Nunito;padding:8px 12px;border-radius:7px;border:1px solid rgba(0,0,0,.18);width:fit-content;min-width:120px;margin-top:-1px}
+.blk.hat{border-radius:22px 22px 7px 7px;padding-top:14px;min-width:170px}
+.c{border-left:18px solid var(--c);border-radius:7px;width:fit-content;min-width:180px;margin-top:-1px}
+.c>.blk{margin-left:-18px;border-radius:7px 7px 7px 0;width:auto}
+.c-in{padding:2px 0;min-height:22px}
+.c-mid{background:var(--c);margin-left:-18px;padding:6px 12px;color:#fff;font:700 14px Nunito}
+.c-f{background:var(--c);height:18px;margin-left:-18px;border-radius:0 0 7px 7px}
+.ov{background:#fff;color:#575e75;border-radius:999px;padding:1px 9px;margin:0 2px;display:inline-block}
+.dd{background:rgba(0,0,0,.18);border-radius:5px;padding:1px 7px;margin:0 2px;display:inline-block}
+.hx{background:rgba(0,0,0,.15);padding:1px 12px;margin:0 2px;display:inline-block;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}
+.ov .ov{border:1px solid #ccd}
+/* quiz */
+.quiz .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px}
+.quiz .opt{text-align:left;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;font-weight:700;color:var(--ink)}
+.quiz .opt:hover:not(:disabled){border-color:var(--blue)}
+.quiz .opt.right{border-color:var(--mint);background:color-mix(in srgb,var(--mint) 15%,var(--bg))}
+.quiz .opt.wrong{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 12%,var(--bg))}
+.quiz .why{margin-top:10px;font-weight:600}
+/* IDE */
+.mission p{max-width:75ch;margin:0 0 10px}
+.ide{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin-top:10px}
+.edbox{background:var(--code);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-height:360px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:10px;background:#0a1028;align-items:center}
+.tools .sp{flex:1}
+.tools .btn.ghost{background:#18214a;color:#e6ebff;border-color:#2a3570;min-height:40px;padding:8px 12px;font-size:14px}
+#edhost{flex:1;display:flex;min-height:0}
+.CodeMirror{flex:1;height:auto;min-height:300px;background:var(--code);color:#e6ebff;font:15px/1.6 "JetBrains Mono",monospace}
+.CodeMirror-gutters{background:#0b1230;border-right:1px solid #1d2756}
+.CodeMirror-linenumber{color:#5b679c}
+.CodeMirror-cursor{border-left:2px solid var(--yellow)}
+.CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:#2a3a80!important}
+.CodeMirror-matchingbracket{color:var(--yellow)!important;text-decoration:underline}
+.err-line{background:rgba(255,93,115,.22)}
+.CodeMirror .cm-keyword,.pyshow .cm-keyword{color:#ff8fc8}.CodeMirror .cm-def,.pyshow .cm-def{color:#7fd8ff}.CodeMirror .cm-builtin,.pyshow .cm-builtin{color:#7fd8ff}.CodeMirror .cm-string,.pyshow .cm-string{color:#ffd86b}.CodeMirror .cm-number,.pyshow .cm-number{color:#9dffb0}.CodeMirror .cm-comment,.pyshow .cm-comment{color:#7e89b8;font-style:italic}.CodeMirror .cm-variable-2,.pyshow .cm-variable-2{color:#cdd6ff}.CodeMirror .cm-operator,.pyshow .cm-operator{color:#ff9e7a}.CodeMirror .cm-property,.pyshow .cm-property{color:#b8f2e6}.CodeMirror .cm-atom,.pyshow .cm-atom{color:#ffb86b}
+.fallback-ed{flex:1;width:100%;min-height:300px;background:var(--code);color:#e6ebff;border:0;padding:12px;font:15px/1.6 "JetBrains Mono",monospace;resize:vertical;tab-size:4}
+.rcol{display:flex;flex-direction:column;gap:12px}
+.console{background:#0a1028;color:#e6ebff;border-radius:16px;padding:12px 14px;font:14px/1.55 "JetBrains Mono",monospace;min-height:160px;max-height:420px;overflow:auto;flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.console .lbl{font:800 12px Nunito;color:#7e89b8;margin-bottom:4px;display:block}
+.console .hint0{color:#7e89b8}
+.msg{font-family:Nunito;font-size:15px;line-height:1.45;white-space:normal;border-radius:12px;padding:10px 12px;margin-top:10px}
+.msg b{font-family:Fredoka;font-weight:600}
+.msg.err{background:#3a1424;border:1px solid #7a2b45;color:#ffd5dc}
+.msg.err .raw{display:block;font:12px "JetBrains Mono",monospace;color:#ff9fb0;margin-top:6px;opacity:.85}
+.msg.tip{background:#3a3110;border:1px solid #7a6620;color:#ffeeb3}
+.msg.nope{background:#14224f;border:1px solid #2f45a0;color:#d8e0ff}
+.msg.yay{background:#0f3a2a;border:1px solid #1d7a55;color:#c9ffe6}
+/* hub */
+.hub{background:linear-gradient(160deg,#fbfbf7,#e5e6dd);border-radius:22px;padding:16px;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.08),0 6px 18px rgba(10,20,60,.18);color:#222}
+.matrix{display:grid;grid-template-columns:repeat(5,26px);grid-auto-rows:26px;gap:5px;background:#1d1f24;padding:10px;border-radius:12px}
+.matrix i{border-radius:4px;background:#2c2f36;transition:background .08s,box-shadow .08s}
+.hubctl{display:flex;flex-direction:column;align-items:center;gap:10px}
+.hubbtns{display:flex;align-items:center;gap:8px}
+.hb{width:44px;height:44px;border-radius:12px;border:0;background:#cfd1c6;color:#333;font:700 18px Fredoka;box-shadow:0 3px 0 #a8aa9e}
+.hb:active,.hb.down{transform:translateY(2px);box-shadow:0 1px 0 #a8aa9e;background:#bfc1b5}
+.ring{width:54px;height:54px;border-radius:50%;border:7px solid #ddd;background:#cfd1c6;box-shadow:0 0 0 2px #b9bbb0;transition:border-color .1s,box-shadow .1s}
+.spk{font:700 13px Nunito;color:#555;min-height:20px;text-align:center}
+.spk.on{color:#d0335a}
+.hubname{font:700 12px Nunito;color:#777;text-align:center}
+.realbox{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.after{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.hints{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.hints div{background:color-mix(in srgb,var(--yellow) 22%,var(--bg));border:1px solid color-mix(in srgb,var(--yellow) 60%,var(--line));border-radius:12px;padding:8px 12px;font-weight:600}
+.hints pre{margin:6px 0 0}
+/* overlay */
+.ov-wrap{position:fixed;inset:0;background:rgba(8,12,40,.72);display:grid;place-items:center;z-index:50;padding:16px}
+.dialog{background:var(--bg);color:var(--ink);border-radius:24px;padding:26px;max-width:520px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4);max-height:92vh;overflow:auto}
+.dialog h2{font-size:30px;margin-bottom:8px}
+.dialog input[type=text],.dialog input[type=password],.dialog input[type=number]{font:700 18px Nunito;width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);margin:8px 0 14px}
+.swatches{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 18px}
+.sw{width:46px;height:46px;border-radius:50%;border:4px solid transparent;box-shadow:0 0 0 2px var(--line)}
+.sw.on{border-color:var(--ink)}
+.big-pts{font:700 64px/1 Fredoka;color:var(--blue);margin:8px 0}
+.toast{position:fixed;right:22px;top:18px;background:var(--yellow);color:#2b2100;font:700 28px Fredoka;padding:12px 20px;border-radius:16px;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25);animation:pop 1.8s forwards}
+@keyframes pop{0%{transform:scale(.4);opacity:0}12%{transform:scale(1.1);opacity:1}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-20px)}}
+.conf{position:fixed;top:-12px;width:10px;height:14px;z-index:55;pointer-events:none;animation:fall 1.7s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+.sheet table{border-collapse:collapse;width:100%}
+.sheet td,.sheet th{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+.sheet th{font:800 14px Nunito;color:var(--soft)}
+.sheet td:first-child{width:46%}
+.pg-note{margin:0 0 10px}
+@media (max-width:1100px){.ide{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto}.compare{grid-template-columns:minmax(0,1fr)}.compare .arr{transform:rotate(90deg);height:30px}}
+@media (prefers-reduced-motion:reduce){.toast,.conf,.status i{animation:none}.conf{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="logo" id="logo" title="Beep Boop Python">
+      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><rect x="21" y="2" width="4" height="8" rx="2" fill="#ffd23f"/><circle cx="23" cy="3" r="3" fill="#ff5d73"/><rect x="5" y="10" width="36" height="28" rx="9" fill="#fff"/><rect x="10" y="16" width="26" height="14" rx="5" fill="#141a33"/><circle cx="17" cy="23" r="3" fill="#ffd23f"/><circle cx="29" cy="23" r="3" fill="#ffd23f"/><rect x="1" y="19" width="5" height="10" rx="2" fill="#ffd23f"/><rect x="40" y="19" width="5" height="10" rx="2" fill="#ffd23f"/><rect x="14" y="38" width="18" height="5" rx="2" fill="#fff" opacity=".7"/></svg>
+      <div><h1>Beep Boop Python</h1><small>From blocks to real code</small></div>
+    </div>
+    <div class="player" id="player"></div>
+    <nav id="nav"></nav>
+  </aside>
+  <main id="main">
+    <div class="topbar"><span class="status" id="status"><i></i><span id="statusText">Python is waking up…</span></span></div>
+    <div id="view"><p>Loading lessons…</p></div>
+  </main>
+</div>
+<div id="overlay"></div>
+
+<script type="text/python" id="py-prelude">
+import sys, json, ast, re, traceback, asyncio, inspect, difflib, builtins, types, time
+import js
+
+_events = []
+_tasks = []
+_t0 = [time.time()]
+_live = [True]
+_IMAGE_NAMES = {}
+_IMAGES = {}
+_px = [[0]*5 for _ in range(5)]
+
+def _send(d):
+    try:
+        js.bbpSend(json.dumps(d))
+    except Exception:
+        pass
+
+def _emit(ev):
+    ev['at'] = int((time.time() - _t0[0]) * 1000)
+    _events.append(ev)
+    if _live[0]:
+        _send({'type': 'hub', 'ev': ev})
+
+class _Fail(Exception):
+    pass
+
+def _fail(msg):
+    raise _Fail(msg)
+
+class _Out:
+    def __init__(self, live):
+        self.buf = []
+        self.live = live
+        self.n = 0
+    def write(self, s):
+        s = str(s)
+        if not s:
+            return 0
+        self.n += len(s)
+        if self.n > 30000:
+            raise RuntimeError('BBP_TOO_MUCH_OUTPUT')
+        self.buf.append(s)
+        if self.live and _live[0]:
+            _send({'type': 'out', 'text': s})
+        return len(s)
+    def flush(self):
+        pass
+    def getvalue(self):
+        return ''.join(self.buf)
+
+def _mod(name):
+    m = types.ModuleType(name)
+    sys.modules[name] = m
+    return m
+
+_hub = _mod('hub')
+_runloop = _mod('runloop')
+_color = _mod('color')
+_motor = _mod('motor')
+_motor_pair = _mod('motor_pair')
+
+_COLOR_NAMES = {}
+for _i, _n in enumerate(['BLACK', 'MAGENTA', 'VIOLET', 'BLUE', 'AZURE', 'TURQUOISE', 'GREEN', 'YELLOW', 'ORANGE', 'RED', 'WHITE']):
+    setattr(_color, _n, _i)
+    _COLOR_NAMES[_i] = _n
+_color.UNKNOWN = -1
+
+def _later(ms):
+    return asyncio.ensure_future(asyncio.sleep(max(0, ms) / 1000))
+
+def _num(v, name, lo=None, hi=None):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        raise TypeError(f'{name} needs to be a number, but you gave {v!r}')
+    if lo is not None and not (lo <= v <= hi):
+        raise ValueError(f'{name} must be from {lo} to {hi}, but you gave {v}')
+    return v
+
+class _LightMatrix:
+    def write(self, text, intensity=100, time_per_character=500):
+        text = str(text)
+        _num(time_per_character, 'time_per_character')
+        for y in range(5):
+            for x in range(5):
+                _px[y][x] = 0
+        _emit({'t': 'write', 'text': text, 'ms': time_per_character})
+        return _later(len(text) * time_per_character if len(text) > 1 else 0)
+    def show_image(self, image):
+        if image not in _IMAGE_NAMES:
+            raise ValueError('show_image needs a picture, like light_matrix.IMAGE_HEART')
+        name = _IMAGE_NAMES[image]
+        pat = _IMAGES[name].split(',')
+        for y in range(5):
+            for x in range(5):
+                _px[y][x] = int(pat[y][x]) * 11
+        _emit({'t': 'image', 'name': name})
+    def clear(self):
+        for y in range(5):
+            for x in range(5):
+                _px[y][x] = 0
+        _emit({'t': 'clear'})
+    def set_pixel(self, x, y, intensity=100):
+        _num(x, 'x', 0, 4)
+        _num(y, 'y', 0, 4)
+        _num(intensity, 'intensity', 0, 100)
+        _px[int(y)][int(x)] = intensity
+        _emit({'t': 'pixel', 'x': int(x), 'y': int(y), 'v': intensity})
+    def get_pixel(self, x, y):
+        _num(x, 'x', 0, 4)
+        _num(y, 'y', 0, 4)
+        return _px[int(y)][int(x)]
+
+class _Sound:
+    def beep(self, freq=440, duration=500, volume=100):
+        _num(freq, 'freq', 20, 20000)
+        _num(duration, 'duration')
+        _num(volume, 'volume', 0, 100)
+        _emit({'t': 'beep', 'freq': freq, 'ms': duration, 'vol': volume})
+        return _later(duration)
+    def stop(self):
+        _emit({'t': 'stopsound'})
+    def volume(self, v):
+        _num(v, 'volume', 0, 100)
+
+class _Light:
+    POWER = 0
+    CONNECT = 1
+    def color(self, light, c):
+        _emit({'t': 'light', 'which': light, 'color': _COLOR_NAMES.get(c, 'UNKNOWN')})
+
+_btn_seen = {1: False, 2: False}
+class _Button:
+    LEFT = 1
+    RIGHT = 2
+    def pressed(self, b):
+        try:
+            v = int(js.bbpBtnState(b))
+        except Exception:
+            v = 0
+        if v > 0 and not _btn_seen.get(b):
+            _emit({'t': 'press', 'which': 'LEFT' if b == 1 else 'RIGHT'})
+        _btn_seen[b] = v > 0
+        return v
+
+class _Port:
+    A = 0; B = 1; C = 2; D = 3; E = 4; F = 5
+
+_hub.light_matrix = _LightMatrix()
+_hub.sound = _Sound()
+_hub.light = _Light()
+_hub.button = _Button()
+_hub.port = _Port()
+
+def _hub_getattr(name):
+    if name.startswith('__'):
+        raise AttributeError(name)
+    raise AttributeError(f"The practice hub doesn't have {name}. It has light_matrix, sound, light, button and port.")
+_hub.__getattr__ = _hub_getattr
+
+async def _sleep_ms(ms):
+    _num(ms, 'ms')
+    _emit({'t': 'sleep', 'ms': ms})
+    await asyncio.sleep(ms / 1000)
+_runloop.sleep_ms = _sleep_ms
+
+async def _until(fn, timeout=0):
+    start = time.time()
+    while not fn():
+        if timeout and (time.time() - start) * 1000 > timeout:
+            return False
+        await asyncio.sleep(0.02)
+    return True
+_runloop.until = _until
+
+def _run(*coros):
+    for c in coros:
+        if not inspect.iscoroutine(c):
+            if callable(c):
+                raise TypeError('runloop.run needs main() WITH parentheses, like runloop.run(main())')
+            raise TypeError('runloop.run needs a function call, like runloop.run(main())')
+        _tasks.append(asyncio.ensure_future(c))
+_runloop.run = _run
+
+def _motor_stub(modname):
+    def ga(name):
+        if name.startswith('__'):
+            raise AttributeError(name)
+        def f(*a, **k):
+            print(f'[practice hub] {modname}.{name}(...) would move a motor. Try it on the real robot!')
+            _emit({'t': 'motor', 'desc': f'{modname}.{name}'})
+            return _later(200)
+        return f
+    return ga
+_motor.__getattr__ = _motor_stub('motor')
+_motor_pair.__getattr__ = _motor_stub('motor_pair')
+_motor_pair.PAIR_1 = 0
+_motor_pair.PAIR_2 = 1
+_motor_pair.PAIR_3 = 2
+
+def _no_input(*a, **k):
+    raise RuntimeError('BBP_NO_INPUT')
+
+def _bbp_setup(images_json):
+    for i, (n, p) in enumerate(json.loads(images_json)):
+        setattr(_LightMatrix, 'IMAGE_' + n, i + 1)
+        _IMAGE_NAMES[i + 1] = n
+        _IMAGES[n] = p
+
+def _err_line(e):
+    if isinstance(e, SyntaxError) and e.filename == '<your code>':
+        return e.lineno
+    line = None
+    for fr in traceback.extract_tb(e.__traceback__):
+        if fr.filename == '<your code>':
+            line = fr.lineno
+    return line
+
+def _friendly(e, ns=None):
+    t = type(e).__name__
+    msg = (e.msg or '') if isinstance(e, SyntaxError) else str(e)
+    low = msg.lower()
+    if isinstance(e, SyntaxError):
+        if 'unterminated string' in low or 'eol while' in low:
+            return 'A string is missing its closing quote. Every " needs a partner " at the end of the text.'
+        if 'unterminated triple' in low:
+            return 'A triple-quoted string """ was never closed.'
+        if 'was never closed' in low:
+            return 'Something was opened but never closed: ' + msg.split(' was')[0] + '. Add the matching closing bracket.'
+        if 'does not match opening parenthesis' in low:
+            return 'Your brackets do not match. A ( must close with ), and a [ must close with ].'
+        if 'unmatched' in low:
+            return 'There is an extra closing bracket that does not match anything. Remove it or add the opening one.'
+        if "expected ':'" in low:
+            return 'This line needs a colon : at the end. Lines that start with if, elif, else, for, while and def always end with a colon.'
+        if 'expected an indented block' in low:
+            return 'The line after a colon must be indented (pushed right 4 spaces). Click at the start of the line and press Tab.'
+        if 'unexpected indent' in low:
+            return 'This line has extra spaces at the start. Only lines inside an if, for, while or def should be indented.'
+        if 'unindent does not match' in low or 'inconsistent use of tabs' in low:
+            return 'The spaces at the start of this line do not line up with the lines above. Make the indents match.'
+        if "maybe you meant '=='" in low:
+            return 'To compare two things, use == (two equal signs). One = puts a value into a variable.'
+        if 'missing parentheses in call to' in low:
+            return 'print needs parentheses around what you want to show, like print("Hi").'
+        if 'invalid character' in low:
+            return 'There is a strange character here, often a curly quote from copy and paste. Retype it with the normal " key.'
+        if 'invalid decimal literal' in low:
+            return 'A number is touching letters. Variable names cannot start with a number (use robot2, not 2robot).'
+        if 'perhaps you forgot a comma' in low:
+            return 'Python got confused here. Did you forget a comma between things, or quotes around some text?'
+        if "'await' outside" in low:
+            return 'await only works inside an async def function.'
+        if 'cannot assign to' in low:
+            return 'The left side of = must be a variable name, like score = 5.'
+        return 'Python could not understand this line. Look for typos, missing quotes " ", missing brackets ( ), or a missing colon :'
+    if t == 'NameError':
+        mm = re.search(r"name '(\w+)' is not defined", msg)
+        name = mm.group(1) if mm else '?'
+        fixes = {'true': 'True', 'false': 'False', 'none': 'None'}
+        if name.lower() in ('print', 'range', 'len', 'int', 'str', 'true', 'false', 'none') and name != fixes.get(name.lower(), name.lower()):
+            right = fixes.get(name.lower(), name.lower())
+            return f'Python is picky about capital letters: write {right}, not {name}.'
+        known = [k for k in list((ns or {}).keys()) + dir(builtins) if not k.startswith('_')]
+        close = difflib.get_close_matches(name, known, n=1, cutoff=0.75)
+        s = f'Python does not know what {name} is.'
+        if close:
+            s += f' Did you mean {close[0]}?'
+        s += f' If it is a variable, create it first with = and spell it the same way every time. If it is text, put it in quotes: "{name}".'
+        return s
+    if t == 'TypeError':
+        if 'can only concatenate str' in low or ('unsupported operand' in low and "'str'" in low):
+            return 'You are trying to + text and a number together. Use an f-string instead, like f"Score: {score}", or turn the number into text with str(score).'
+        if 'missing' in low and 'required positional argument' in low:
+            return 'This function needs more inputs inside the ( ). Python says: ' + msg
+        if 'takes' in low and 'given' in low:
+            return 'You gave this function the wrong number of inputs. Python says: ' + msg
+        if 'not callable' in low:
+            return 'Something has ( ) after it but is not a function. Did you give a variable the same name as a function?'
+        if 'not iterable' in low:
+            return 'A for loop needs something to loop over, like range(5) or a list.'
+        if "can't be used in 'await'" in low or 'object can' in low and 'await' in low:
+            return 'You put await in front of something that does not wait. Only use await with things like sound.beep and runloop.sleep_ms.'
+        return msg
+    if t == 'IndexError':
+        return 'That list does not have an item at that spot. Remember: the first item is [0], not [1].'
+    if t == 'ZeroDivisionError':
+        return 'You divided by zero! That breaks math, even for robots.'
+    if t == 'AttributeError':
+        if "'list' object has no attribute 'add'" in msg:
+            return 'Lists use .append(), not .add().'
+        return msg + '. Check the spelling after the dot.'
+    if t == 'RuntimeError' and 'BBP_TOO_MUCH_OUTPUT' in msg:
+        return 'Whoa, that is a LOT of printing! Is there a loop that never stops?'
+    if t == 'RuntimeError' and 'BBP_NO_INPUT' in msg:
+        return 'input() does not work in this course. Make a variable instead, like name = "Ava".'
+    if t in ('ImportError', 'ModuleNotFoundError'):
+        return 'The practice hub cannot find that. Here you can use: from hub import light_matrix, sound, light, button   and   import runloop, import color.'
+    if t == 'RecursionError':
+        return 'A function keeps calling itself forever!'
+    if t == 'ValueError':
+        return msg
+    return f'{t}: {msg}'
+
+def _err_info(e, ns):
+    t = type(e).__name__
+    msg = (e.msg or '') if isinstance(e, SyntaxError) else str(e)
+    raw = f'{t}: {msg}'
+    if 'BBP_' in raw:
+        raw = ''
+    return {'type': t, 'raw': raw, 'friendly': _friendly(e, ns), 'line': _err_line(e)}
+
+def _strip_comments(code):
+    out = []
+    for ln in code.split('\n'):
+        q = None
+        cut = len(ln)
+        for i, ch in enumerate(ln):
+            if q:
+                if ch == q:
+                    q = None
+            elif ch in '"\'':
+                q = ch
+            elif ch == '#':
+                cut = i
+                break
+        out.append(ln[:cut])
+    return '\n'.join(out)
+
+def _tips(code):
+    tips = []
+    lines = _strip_comments(code).split('\n')
+    if any('sound.beep(' in ln and 'await' not in ln for ln in lines):
+        tips.append('Put await in front of sound.beep(...) so each beep finishes before the next line runs.')
+    if any('sleep_ms(' in ln and 'await' not in ln for ln in lines):
+        tips.append('runloop.sleep_ms only waits if you put await in front: await runloop.sleep_ms(1000)')
+    if re.search(r'async\s+def\s+main', code) and 'runloop.run(' not in code:
+        tips.append('Your main() never started! Add runloop.run(main()) at the very bottom, with no spaces in front.')
+    if any(ln.startswith('await ') for ln in lines):
+        tips.append('Heads up: on the real robot, await only works inside async def main(). Put it there so it works on the hub too.')
+    return tips
+
+def _set_var(code, name, value):
+    pat = re.compile(r'^' + re.escape(name) + r'\s*=(?!=).*$', re.M)
+    if not pat.search(code):
+        _fail(f'Keep the line that sets {name} = ... at the top of your code so I can test it.')
+    return pat.sub(lambda m: f'{name} = {value!r}', code, count=1)
+
+def _rerun(code):
+    out = _Out(False)
+    old = sys.stdout
+    sys.stdout = out
+    _live[0] = False
+    ns = {'__name__': '__main__', 'input': _no_input}
+    try:
+        c = compile(code, '<your code>', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+        r = eval(c, ns)
+        if inspect.iscoroutine(r):
+            r.close()
+    except _Fail:
+        raise
+    except Exception as e:
+        sys.stdout = old
+        _fail('When I tested your code with a different value, it hit an error: ' + _friendly(e, ns))
+    finally:
+        sys.stdout = old
+        _live[0] = True
+    return out.getvalue()
+
+def _call_output(fn, *args):
+    out = _Out(False)
+    old = sys.stdout
+    sys.stdout = out
+    _live[0] = False
+    try:
+        fn(*args)
+    except Exception as e:
+        sys.stdout = old
+        _fail('When I called your function, it hit an error: ' + _friendly(e))
+    finally:
+        sys.stdout = old
+        _live[0] = True
+    return out.getvalue().strip()
+
+def _do_check(check, ns, code, outtext):
+    nc = _strip_comments(code)
+    lines = [l.strip() for l in outtext.splitlines() if l.strip()]
+    def uses(w):
+        return re.search(r'\b' + re.escape(w) + r'\b', nc) is not None
+    g = {'ns': ns, 'out': outtext, 'lines': lines, 'code': code, 'code_nc': nc,
+         'events': list(_events), 'fail': _fail, 'rerun': _rerun, 'set_var': _set_var,
+         'call_output': _call_output, 'uses': uses, 're': re}
+    try:
+        exec(check, g)
+        return {'passed': True}
+    except _Fail as f:
+        return {'passed': False, 'msg': str(f)}
+    except Exception as e:
+        return {'passed': False, 'msg': 'Not quite yet. ' + _friendly(e, ns)}
+
+async def _bbp_run(args):
+    a = json.loads(args)
+    code = a['code']
+    check = a.get('check') or ''
+    _events.clear()
+    _tasks.clear()
+    _btn_seen[1] = False
+    _btn_seen[2] = False
+    for y in range(5):
+        for x in range(5):
+            _px[y][x] = 0
+    _t0[0] = time.time()
+    _live[0] = True
+    out = _Out(True)
+    ns = {'__name__': '__main__', 'input': _no_input}
+    res = {'ok': True}
+    old = (sys.stdout, sys.stderr)
+    sys.stdout = out
+    sys.stderr = _Out(False)
+    try:
+        c = compile(code, '<your code>', 'exec', flags=ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+        r = eval(c, ns)
+        if inspect.iscoroutine(r):
+            await r
+        while _tasks:
+            await _tasks.pop(0)
+    except Exception as e:
+        res['ok'] = False
+        res['error'] = _err_info(e, ns)
+    finally:
+        sys.stdout, sys.stderr = old
+    res['tips'] = _tips(code)
+    if res['ok'] and check:
+        res['check'] = _do_check(check, ns, code, out.getvalue())
+    return json.dumps(res)
+</script>
+
+<script>
+{
+const CONFIG = {
+  teacherPin: '2468',          // triple-click the robot logo, then type this PIN
+  mysteryAt: [1000, 2000, 2800] // point totals that pop a "show your teacher" surprise. Use [] to turn off.
+};
+const PY_URL = 'https://cdn.jsdelivr.net/pyodide/v0.27.2/full/';
+const py = String.raw;
+
+/* ---------- Scratch block colours ---------- */
+const BC = {events:'#FFBF00',looks:'#9966FF',sound:'#CF63CF',control:'#FFAB19',sensing:'#5CB1D6',operators:'#59C059',variables:'#FF8C1A',lists:'#FF661A',myblocks:'#FF6680',light:'#9966FF'};
+
+/* ---------- Light matrix pictures (brightness 0-9) ---------- */
+const IMAGES = [
+ ['HEART','09090,99999,99999,09990,00900'],['HEART_SMALL','00000,09090,09990,00900,00000'],
+ ['HAPPY','00000,09090,00000,90009,09990'],['SMILE','00000,00000,00000,90009,09990'],
+ ['SAD','00000,09090,00000,09990,90009'],['CONFUSED','00000,09090,00000,09090,90909'],
+ ['ANGRY','90009,09090,00000,99999,90909'],['ASLEEP','00000,99099,00000,09990,00000'],
+ ['SURPRISED','09090,00000,00900,09090,00900'],['SILLY','90009,00000,99999,00909,00999'],
+ ['FABULOUS','99999,99099,00000,09090,09990'],['MEH','09090,00000,00090,00900,09000'],
+ ['YES','00000,00009,00090,90900,09000'],['NO','90009,09090,00900,09090,90009'],
+ ['ARROW_N','00900,09990,90909,00900,00900'],['ARROW_S','00900,00900,90909,09990,00900'],
+ ['ARROW_E','00900,00090,99999,00090,00900'],['ARROW_W','00900,09000,99999,09000,00900'],
+ ['SQUARE','99999,90009,90009,90009,99999'],['SQUARE_SMALL','00000,09990,09090,09990,00000'],
+ ['TRIANGLE','00000,00900,09090,99999,00000'],['DIAMOND','00900,09090,90009,09090,00900'],
+ ['GHOST','99999,90909,99999,99999,90909'],['SKULL','09990,90909,99999,09990,09990'],
+ ['DUCK','09900,99900,09999,09990,00000'],['GIRAFFE','99000,09000,09000,09990,09090'],
+ ['TORTOISE','00000,09990,99999,09090,00000'],['BUTTERFLY','99099,99999,00900,99999,99099'],
+ ['HOUSE','00900,09990,99999,09990,09090'],['UMBRELLA','09990,99999,00900,90900,09900'],
+ ['SNAKE','99000,99099,09090,09990,00000'],['PACMAN','09999,99090,99900,99990,09999'],
+ ['TARGET','00900,09990,99099,09990,00900'],['CHESSBOARD','90909,09090,90909,09090,90909'],
+ ['MUSIC_CROTCHET','00900,00900,00900,99900,99900'],['MUSIC_QUAVER','00900,00990,00909,99900,99900'],
+ ['MUSIC_QUAVERS','09999,09009,09009,99099,99099']
+];
+const IMG = Object.fromEntries(IMAGES);
+
+/* ---------- 5-row font for scrolling text ---------- */
+const FONT_SRC = 'A:01110,10001,11111,10001,10001|B:11110,10001,11110,10001,11110|C:01111,10000,10000,10000,01111|D:11110,10001,10001,10001,11110|E:11111,10000,11110,10000,11111|F:11111,10000,11110,10000,10000|G:01111,10000,10011,10001,01110|H:10001,10001,11111,10001,10001|I:111,010,010,010,111|J:00111,00010,00010,10010,01100|K:10010,10100,11000,10100,10010|L:10000,10000,10000,10000,11111|M:10001,11011,10101,10001,10001|N:10001,11001,10101,10011,10001|O:01110,10001,10001,10001,01110|P:11110,10001,11110,10000,10000|Q:01110,10001,10101,10010,01101|R:11110,10001,11110,10010,10001|S:01111,10000,01110,00001,11110|T:11111,00100,00100,00100,00100|U:10001,10001,10001,10001,01110|V:10001,10001,10001,01010,00100|W:10001,10001,10101,11011,10001|X:10001,01010,00100,01010,10001|Y:10001,01010,00100,00100,00100|Z:11111,00010,00100,01000,11111|0:01110,10011,10101,11001,01110|1:010,110,010,010,111|2:11110,00001,01110,10000,11111|3:11110,00001,00110,00001,11110|4:10010,10010,11111,00010,00010|5:11111,10000,11110,00001,11110|6:01110,10000,11110,10001,01110|7:11111,00010,00100,01000,01000|8:01110,10001,01110,10001,01110|9:01110,10001,01111,00001,01110| :000,000,000,000,000|!:1,1,1,0,1|?:01110,10001,00110,00000,00100|.:0,0,0,0,1|,:00,00,00,01,10|-:000,000,111,000,000|_:000,000,000,000,111|\':1,1,0,0,0|+:000,010,111,010,000|=:000,111,000,111,000|:0,1,0,1,0';
+const FONT = {};
+FONT_SRC.split('|').forEach(s => { const i = s.indexOf(':', 1); FONT[s.slice(0, i)] = s.slice(i + 1).split(','); });
+
+/* ---------- Lessons ---------- */
+const WORLDS = [
+ {id:1, name:'Hello, Python'}, {id:2, name:'Variables'}, {id:3, name:'Decisions'},
+ {id:4, name:'Loops'}, {id:5, name:'Lists and functions'}, {id:6, name:'Practice robot hub'},
+ {id:7, name:'Bonus missions'}
+];
+const HUB_INTRO = `<p>Real robot code always has the same skeleton. <code>import</code> grabs a toolbox. <code>async def main():</code> is your program, like the <b>when program starts</b> block. <code>runloop.run(main())</code> at the bottom presses start.</p>`;
+
+const LEVELS = [
+{id:'print', w:1, title:'Say hello with print()',
+ learn:`<p>In Scratch you snap blocks together. In Python you <b>type</b> instructions, one per line, and the computer runs them from top to bottom.</p><p><code>print()</code> shows something on the screen, like Scratch's <b>say</b> block. Text goes inside quote marks. Python calls text a <b>string</b>.</p>`,
+ vocab:[['code','instructions a computer follows'],['function','a named command that does a job, like print'],['string','text inside quotes, like "Hi"']],
+ scratch:[{c:'events',t:'when green flag clicked',hat:1},{c:'looks',t:'say (Hello!)'}],
+ example:py`print("Hello!")`,
+ quiz:{q:'Which line shows Hi on the screen?', o:['print(Hi)','print("Hi")','say "Hi"','Print("Hi")'], a:1, why:'Text needs quotes, and Python wants a lowercase p in print.'},
+ task:`Make Python print <code>Hello, Robot!</code> on the first line and <b>your name</b> on the second line.`,
+ starter:py`# Lines starting with # are comments. Python skips them.
+print("Hello")
+`,
+ hints:['Change the text inside the quotes to exactly Hello, Robot! (with the comma and the !).','Add a second line under the first: print("Your Name")'],
+ solution:py`print("Hello, Robot!")
+print("Sam")`,
+ check:py`
+if len(lines) < 2:
+    fail("I see " + str(len(lines)) + " line(s) of output. I need 2: Hello, Robot! and then your name.")
+if lines[0] != "Hello, Robot!":
+    fail('Your first line says "' + lines[0] + '". It should say exactly: Hello, Robot!')
+`},
+{id:'bugs', w:1, title:'Squash the bugs',
+ learn:`<p>A <b>bug</b> is a mistake in code. Finding and fixing bugs is called <b>debugging</b>, and every programmer does it all day long.</p><p>Python reads very carefully. Every <code>(</code> needs a <code>)</code>, every <code>"</code> needs a partner <code>"</code>, and capital letters matter. When something is wrong, Python shows an <b>error message</b> with a line number. It is a clue, not a disaster!</p>`,
+ vocab:[['bug','a mistake in code'],['debugging','finding and fixing bugs'],['syntax','the spelling and grammar rules of a language']],
+ scratch:[{c:'looks',t:'say (Beep boop)'},{c:'looks',t:'say (I am a robot)'}],
+ scratchNote:'Scratch blocks only snap together the right way, so these bugs cannot happen there. In Python, you are the one doing the snapping.',
+ example:py`print("Beep boop")
+print("I am a robot")`,
+ quiz:{q:'What is wrong with print("Hi) ?', o:['A closing quote is missing','A colon is missing','PRINT should be capital','Nothing'], a:0, why:'The string starts with " but never ends. Add a " before the ).'},
+ task:`This code has <b>3 bugs</b>. Fix them so it prints three lines: <code>Beep boop</code>, <code>I am a robot</code>, <code>Let's go!</code>. Run it first and read the error message for a clue.`,
+ starter:py`print("Beep boop)
+print("I am a robot"
+Print("Let's go!")
+`,
+ hints:['Line 1 is missing a closing quote mark before the ).','Line 2 is missing a ) at the end. Line 3: Python wants print with a lowercase p.'],
+ solution:py`print("Beep boop")
+print("I am a robot")
+print("Let's go!")`,
+ check:py`
+want = ["Beep boop", "I am a robot", "Let's go!"]
+if lines != want:
+    fail("Close! I expected exactly these 3 lines: Beep boop / I am a robot / Let's go!")
+`},
+{id:'vars', w:2, title:'Boxes for your stuff: variables',
+ learn:`<p>A <b>variable</b> is a labeled box that stores a value. In Python, <code>=</code> means <b>put this value in the box</b>. It does not mean "equals" like in math.</p><p>Variable names are lowercase, use <code>_</code> instead of spaces, and have <b>no quotes</b>. Numbers have no quotes. Text does.</p>`,
+ vocab:[['variable','a named box that stores a value'],['value','what is inside the box, like 100 or "Zip"'],['integer','a whole number, like 7 or -3']],
+ scratch:[{c:'events',t:'when green flag clicked',hat:1},{c:'variables',t:'set [battery] to (100)'},{c:'looks',t:'say (battery)'}],
+ example:py`battery = 100
+print(battery)`,
+ quiz:{q:'After lives = 3, what does print(lives) show?', o:['lives','3','"3"','an error'], a:1, why:'print shows what is inside the box, not the name of the box.'},
+ task:`Create a variable <code>robot_name</code> that holds your robot's name (it is text, so use quotes!) and a variable <code>battery</code> set to <code>100</code>. Then print both.`,
+ starter:py`# Make your two variables here
+
+
+# Print them here
+`,
+ hints:['robot_name = "Zip" makes a variable holding text. battery = 100 makes one holding a number.','print(robot_name) then print(battery). No quotes around variable names when you print them!'],
+ solution:py`robot_name = "Zip"
+battery = 100
+print(robot_name)
+print(battery)`,
+ check:py`
+if 'robot_name' not in ns:
+    fail("I can't find a variable called robot_name. Check the spelling, with the underscore.")
+if not isinstance(ns['robot_name'], str):
+    fail("robot_name should hold text, so put the name in quotes.")
+if 'battery' not in ns:
+    fail("I can't find a variable called battery.")
+if ns['battery'] != 100:
+    fail("battery should be 100, but it is " + repr(ns['battery']))
+if ns['robot_name'] not in lines:
+    fail("Now print robot_name so I can see it. Use print(robot_name), no quotes.")
+if '100' not in lines:
+    fail("Now print battery too.")
+`},
+{id:'math', w:2, title:'Robot math',
+ learn:`<p>Python is a super calculator: <code>+</code> add, <code>-</code> subtract, <code>*</code> multiply, <code>/</code> divide.</p><p><code>coins = coins + 5</code> means: take what is in the box, add 5, and put the answer back in the box. That is Scratch's <b>change by</b> block. The shortcut is <code>coins += 5</code>.</p>`,
+ vocab:[['operator','a math symbol like + - * /'],['expression','a bit of code that makes a value, like coins + 5']],
+ scratch:[{c:'variables',t:'set [coins] to (10)'},{c:'variables',t:'change [coins] by (5)'},{c:'variables',t:'set [coins] to ((coins) * (2))'}],
+ example:py`coins = 10
+coins = coins + 5
+coins = coins * 2
+print(coins)`,
+ quiz:{q:'x = 4, then x = x + 3. What is in x now?', o:['7','43','4','x + 3'], a:0, why:'Python works out x + 3 (that is 7) and puts it back in x.'},
+ task:`Your robot starts with <code>coins = 10</code>. It finds 5 more (add 5), then a power-up doubles them (multiply by 2). Print <code>coins</code>. No shortcuts: let Python do the math, don't just type 30!`,
+ starter:py`coins = 10
+# add 5 coins
+
+# double the coins
+
+print(coins)
+`,
+ hints:['coins = coins + 5 adds five. You could also write coins += 5.','coins = coins * 2 doubles it.'],
+ solution:py`coins = 10
+coins = coins + 5
+coins = coins * 2
+print(coins)`,
+ check:py`
+if ns.get('coins') != 30:
+    fail("coins should end up as 30, but it is " + repr(ns.get('coins')) + ". Add 5 first, then multiply by 2.")
+if re.search(r'coins\s*=\s*30\b', code_nc):
+    fail("Sneaky! Let Python do the math: use + and * instead of typing 30.")
+if '+' not in code_nc or '*' not in code_nc:
+    fail("Use + to add the coins and * to double them.")
+`},
+{id:'strings', w:2, title:'Gluing words: f-strings',
+ learn:`<p>Strings are text. To build a sentence out of variables, put an <code>f</code> right before the first quote and wrap each variable in <code>{curly braces}</code>. That is an <b>f-string</b>, like Scratch's <b>join</b> block but easier.</p>`,
+ vocab:[['f-string','a string with f in front that fills in {variables}'],['concatenate','glue strings together']],
+ scratch:[{c:'variables',t:'set [name] to (Sparky)'},{c:'looks',t:'say (join (Hi, I am ) (name))'}],
+ example:py`name = "Sparky"
+print(f"Hi, I am {name}")`,
+ quiz:{q:'name = "Zip". What does print(f"Go {name}!") show?', o:['Go Zip!','Go {name}!','Go name!','an error'], a:0, why:'In an f-string, {name} is replaced by what is inside the name box.'},
+ task:`Use an f-string and the three variables to print exactly:<br><code>Sparky is 3 years old and loves beeping!</code><br>If I change the variables, your sentence should change too.`,
+ starter:py`name = "Sparky"
+age = 3
+hobby = "beeping"
+
+# print the sentence with an f-string
+`,
+ hints:['Start with print(f" and put {name} where the name goes.','print(f"{name} is {age} years old and loves {hobby}!")'],
+ solution:py`name = "Sparky"
+age = 3
+hobby = "beeping"
+print(f"{name} is {age} years old and loves {hobby}!")`,
+ check:py`
+if "Sparky is 3 years old and loves beeping!" not in lines:
+    fail("Not quite. I expected exactly: Sparky is 3 years old and loves beeping!")
+if not re.search(r'\bf["\']', code_nc):
+    fail("It printed right! Now use an f-string: put f right before the quote.")
+o = rerun(set_var(set_var(code, 'name', 'Bolt'), 'age', 7))
+if "Bolt is 7 years old and loves beeping!" not in o:
+    fail("When I changed name to Bolt and age to 7, your sentence didn't change. Use {name} and {age} inside the f-string.")
+`},
+{id:'if', w:3, title:'Making decisions with if',
+ learn:`<p><code>if</code> lets your code decide. The line ends with a colon <code>:</code> and the lines inside are <b>indented</b> 4 spaces. The indent is Python's version of the mouth of a C-shaped block: everything inside runs only when the condition is True.</p><p>Compare with <code>==</code> (equal, two signs!), <code>!=</code> (not equal), <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>.</p>`,
+ vocab:[['condition','a question that is True or False'],['boolean','a True or False value'],['indent','spaces at the start of a line that put it inside a block']],
+ scratch:[{c:'control',t:'if <(battery) < (20)> then',kids:[{c:'looks',t:'say (Low battery!)'}]}],
+ example:py`battery = 15
+if battery < 20:
+    print("Low battery!")`,
+ quiz:{q:'Which line checks if lives is equal to 0?', o:['if lives = 0:','if lives == 0:','if lives equals 0:','if lives === 0'], a:1, why:'One = stores a value. Two == compares.'},
+ task:`Make the robot warn us: if <code>battery</code> is less than 20, print <code>Low battery!</code>. Test it by changing battery to 50: the warning should disappear.`,
+ starter:py`battery = 15
+
+# write your if here
+`,
+ hints:['Start with: if battery < 20:  (do not forget the colon)','The print goes on the next line, indented with Tab:  print("Low battery!")'],
+ solution:py`battery = 15
+if battery < 20:
+    print("Low battery!")`,
+ check:py`
+if not uses('if'):
+    fail("Use an if to decide when to warn.")
+if 'Low battery!' not in rerun(set_var(code, 'battery', 15)):
+    fail("When battery is 15, I expected to see Low battery!")
+if 'Low battery!' in rerun(set_var(code, 'battery', 50)):
+    fail("When battery is 50, the warning should NOT show. Check your < sign.")
+if 'Low battery!' in rerun(set_var(code, 'battery', 20)):
+    fail("When battery is exactly 20, it is not less than 20, so no warning. Use < instead of <=.")
+`},
+{id:'ifelse', w:3, title:'else and elif',
+ learn:`<p><code>else:</code> means <b>otherwise</b>. <code>elif</code> means <b>else if</b>, for when you have more than two choices. Python checks from the top down and runs only the <b>first</b> branch that is True.</p>`,
+ vocab:[['else','what to do when the if is False'],['elif','another check if the ones above were False']],
+ scratch:[{c:'control',t:'if <(score) > (100)> then',kids:[{c:'looks',t:'say (Champion!)'}],els:[{c:'control',t:'if <(score) > (50)> then',kids:[{c:'looks',t:'say (Great job!)'}],els:[{c:'looks',t:'say (Keep going!)'}]}]}],
+ example:py`score = 75
+if score > 100:
+    print("Champion!")
+elif score > 50:
+    print("Great job!")
+else:
+    print("Keep going!")`,
+ quiz:{q:'In the example, score is 75. What prints?', o:['Champion!','Great job!','Keep going!','Great job! and Keep going!'], a:1, why:'75 is not above 100, but it is above 50, so the elif runs, and Python skips the rest.'},
+ task:`Robot weather report! Print <code>Hot</code> if <code>temperature</code> is above 80, <code>Nice</code> if it is from 60 to 80, and <code>Cold</code> if it is below 60. I will test it with lots of temperatures.`,
+ starter:py`temperature = 75
+
+# if / elif / else here
+`,
+ hints:['if temperature > 80: then print("Hot")','elif temperature >= 60: then print("Nice"), and else: print("Cold")'],
+ solution:py`temperature = 75
+if temperature > 80:
+    print("Hot")
+elif temperature >= 60:
+    print("Nice")
+else:
+    print("Cold")`,
+ check:py`
+for t, want in [(95, 'Hot'), (81, 'Hot'), (80, 'Nice'), (70, 'Nice'), (60, 'Nice'), (59, 'Cold'), (20, 'Cold')]:
+    got = [l.strip() for l in rerun(set_var(code, 'temperature', t)).splitlines() if l.strip()]
+    if got != [want]:
+        fail("When temperature is " + str(t) + ", I expected just " + want + " but got: " + (", ".join(got) or "nothing"))
+`},
+{id:'for', w:4, title:'Repeat with for loops',
+ learn:`<p>A <b>loop</b> repeats code. <code>for i in range(5):</code> repeats the indented lines 5 times, just like Scratch's <b>repeat (5)</b>. Lines that are not indented run after the loop is finished.</p>`,
+ vocab:[['loop','code that repeats'],['iteration','one trip through a loop'],['range','makes a series of numbers for a loop']],
+ scratch:[{c:'control',t:'repeat (5)',kids:[{c:'looks',t:'say (Beep!) for (1) seconds'}]},{c:'looks',t:'say (Done!)'}],
+ example:py`for i in range(5):
+    print("Beep!")
+print("Done!")`,
+ quiz:{q:'How many times does for i in range(3): repeat?', o:['2','3','4','forever'], a:1, why:'range(3) gives 0, 1, 2: three numbers, three trips.'},
+ task:`Print <code>Beep!</code> <b>10 times</b> using a loop. After the loop (not indented), print <code>Done!</code>.`,
+ starter:py`# your loop here
+`,
+ hints:['for i in range(10):  then an indented print("Beep!")','print("Done!") goes on its own line with no spaces in front.'],
+ solution:py`for i in range(10):
+    print("Beep!")
+print("Done!")`,
+ check:py`
+if not (uses('for') or uses('while')):
+    fail("Use a for loop. Typing print 10 times is the slow way!")
+if code_nc.count('print') > 3:
+    fail("Use a loop instead of lots of print lines.")
+if lines.count('Beep!') != 10:
+    fail("I counted " + str(lines.count('Beep!')) + " Beep! lines. I need exactly 10.")
+if not lines or lines[-1] != 'Done!':
+    fail("Print Done! once, after the loop. Is it indented by mistake?")
+`},
+{id:'countdown', w:4, title:'Counting with the loop variable',
+ learn:`<p>The <code>i</code> in <code>for i in range(5)</code> is the <b>loop variable</b>. It changes each trip: <code>range(5)</code> gives 0, 1, 2, 3, 4.</p><p><code>range(1, 6)</code> gives 1 to 5 (it stops <b>before</b> 6). <code>range(10, 0, -1)</code> counts down from 10 by -1.</p>`,
+ vocab:[['loop variable','the variable that changes each trip around a loop']],
+ scratch:[{c:'variables',t:'set [count] to (1)'},{c:'control',t:'repeat (5)',kids:[{c:'looks',t:'say (count) for (1) seconds'},{c:'variables',t:'change [count] by (1)'}]}],
+ example:py`for i in range(1, 6):
+    print(i)`,
+ quiz:{q:'What numbers does range(1, 4) give?', o:['1, 2, 3, 4','1, 2, 3','0, 1, 2, 3','just 4'], a:1, why:'range stops just before the second number.'},
+ task:`Rocket robot! Print a countdown: <code>10</code>, <code>9</code>, <code>8</code> … <code>1</code>, each on its own line, then <code>Blast off!</code>`,
+ starter:py`# countdown here
+`,
+ hints:['range(10, 0, -1) counts 10, 9, 8 … 1.','for i in range(10, 0, -1): print(i)   then print("Blast off!") after the loop.'],
+ solution:py`for i in range(10, 0, -1):
+    print(i)
+print("Blast off!")`,
+ check:py`
+want = [str(n) for n in range(10, 0, -1)] + ['Blast off!']
+if not (uses('for') or uses('while')):
+    fail("Use a loop to count down.")
+if lines != want:
+    fail("I expected 10, 9, 8, 7, 6, 5, 4, 3, 2, 1 and then Blast off! but got: " + ", ".join(lines[:12]))
+`},
+{id:'while', w:4, title:'while loops',
+ learn:`<p><code>while</code> repeats <b>as long as</b> a condition is True. It is like Scratch's <b>repeat until</b>, but flipped: <b>repeat until battery = 0</b> becomes <code>while battery &gt; 0:</code></p><p>Careful: if the condition never becomes False, the loop runs forever. That is an <b>infinite loop</b>. If it happens, press Stop.</p>`,
+ vocab:[['while loop','repeats while a condition is True'],['infinite loop','a loop that never stops']],
+ scratch:[{c:'control',t:'repeat until <(battery) = (0)>',kids:[{c:'looks',t:'say (battery) for (1) seconds'},{c:'variables',t:'change [battery] by (-25)'}]},{c:'looks',t:'say (Recharge me!)'}],
+ example:py`battery = 100
+while battery > 0:
+    print(battery)
+    battery = battery - 25
+print("Recharge me!")`,
+ quiz:{q:'x = 1, then: while x > 0: print(x). What happens?', o:['Prints 1 once','It never stops, because x never changes','It runs 0 times','Syntax error'], a:1, why:'x stays 1 forever, so x > 0 is always True. Infinite loop!'},
+ task:`Start with <code>battery = 100</code>. While battery is greater than 0, print it and then take away 20. After the loop, print <code>Recharge me!</code>`,
+ starter:py`battery = 100
+
+# while loop here
+`,
+ hints:['while battery > 0:  (colon!)','Inside the loop: print(battery) and then battery = battery - 20. Then print("Recharge me!") with no indent.'],
+ solution:py`battery = 100
+while battery > 0:
+    print(battery)
+    battery = battery - 20
+print("Recharge me!")`,
+ check:py`
+if not uses('while'):
+    fail("Use a while loop for this one.")
+want = ['100', '80', '60', '40', '20', 'Recharge me!']
+if lines != want:
+    fail("I expected 100, 80, 60, 40, 20, then Recharge me! but got: " + ", ".join(lines[:10]))
+`},
+{id:'lists', w:5, title:'Lists: many things in one box',
+ learn:`<p>A <b>list</b> holds many values in order, inside square brackets: <code>["wheel", "sensor"]</code>. Add to the end with <code>.append()</code>.</p><p>Get one item with its <b>index</b>: <code>parts[0]</code> is the first one. Watch out: Scratch starts counting at 1, Python starts at <b>0</b>! Use <code>for part in parts:</code> to visit every item.</p>`,
+ vocab:[['list','an ordered collection of values'],['item','one thing in a list'],['index','an item\'s position, starting at 0']],
+ scratch:[{c:'lists',t:'add (wheel) to [parts]'},{c:'lists',t:'add (sensor) to [parts]'},{c:'looks',t:'say (item (1) of [parts])'}],
+ example:py`parts = ["wheel", "sensor"]
+parts.append("motor")
+print(parts[0])
+for part in parts:
+    print(part)`,
+ quiz:{q:'colors = ["red", "green", "blue"]. What is colors[1]?', o:['red','green','blue','an error'], a:1, why:'Index 0 is red, index 1 is green.'},
+ task:`Make a list called <code>parts</code> with <code>"wheel"</code>, <code>"sensor"</code> and <code>"motor"</code>. Use <code>.append()</code> to add <code>"light"</code>. Then use a for loop to print <code>I have a wheel</code>, <code>I have a sensor</code> and so on, one per part.`,
+ starter:py`parts = []
+
+`,
+ hints:['parts = ["wheel", "sensor", "motor"]  then  parts.append("light")','for part in parts:  then indented  print(f"I have a {part}")'],
+ solution:py`parts = ["wheel", "sensor", "motor"]
+parts.append("light")
+for part in parts:
+    print(f"I have a {part}")`,
+ check:py`
+p = ns.get('parts')
+if not isinstance(p, list):
+    fail("Make a list called parts, using square brackets [ ].")
+if p != ['wheel', 'sensor', 'motor', 'light']:
+    fail("parts should end up as wheel, sensor, motor, light. Right now it is: " + repr(p))
+if not uses('append'):
+    fail("Add light with parts.append(\"light\").")
+if not uses('for'):
+    fail("Use a for loop to print each part.")
+if lines != ['I have a ' + x for x in p]:
+    fail("Print one line per part, like: I have a wheel")
+`},
+{id:'functions', w:5, title:'Make your own blocks: functions',
+ learn:`<p>A <b>function</b> is a reusable mini-program with a name, just like <b>My Blocks</b> in Scratch. <code>def</code> <b>defines</b> it. The inputs in the parentheses are called <b>parameters</b>. Nothing happens until you <b>call</b> it by writing its name with parentheses.</p>`,
+ vocab:[['define','create a function with def'],['call','run a function by using its name()'],['parameter','an input a function takes']],
+ scratch:[{c:'myblocks',t:'define cheer (name)',hat:1},{c:'looks',t:'say (join (Go ) (name))'},{gap:1},{c:'myblocks',t:'cheer (Ava)'},{c:'myblocks',t:'cheer (Leo)'}],
+ example:py`def greet(name):
+    print(f"Hello, {name}!")
+
+greet("Ava")
+greet("Leo")`,
+ quiz:{q:'What does def do?', o:['Runs the code right away','Creates a function you can use later','Deletes a function','Prints the function'], a:1, why:'def only defines. The code inside runs when you call the function.'},
+ task:`Define a function <code>cheer(name)</code> that prints <code>Go NAME, go!</code> (for example <code>Go Ava, go!</code>). Then call it for 3 friends.`,
+ starter:py`# define cheer here
+
+
+# call it 3 times here
+`,
+ hints:['def cheer(name):  then indented  print(f"Go {name}, go!")','Call it with no indent: cheer("Ava") then cheer("Leo") then cheer("Mia").'],
+ solution:py`def cheer(name):
+    print(f"Go {name}, go!")
+
+cheer("Ava")
+cheer("Leo")
+cheer("Mia")`,
+ check:py`
+f = ns.get('cheer')
+if not callable(f):
+    fail("I can't find a function called cheer. Start with def cheer(name):")
+if call_output(f, 'Zed') != 'Go Zed, go!':
+    fail("When I called cheer(\"Zed\") I got: " + repr(call_output(f, 'Zed')) + ". I wanted: Go Zed, go!")
+if len([l for l in lines if l.startswith('Go ') and l.endswith(', go!')]) < 3:
+    fail("Now call cheer for 3 friends.")
+`},
+{id:'return', w:5, title:'Functions that answer back: return',
+ learn:`<p>Some functions hand back an answer with <code>return</code>. They are like Scratch's round <b>reporter</b> blocks that fit inside other blocks. <code>print</code> just shows something; <code>return</code> gives the value back so you can store it or use it.</p>`,
+ vocab:[['return','send a value back from a function'],['reporter','a Scratch block that gives back a value']],
+ scratch:[{c:'variables',t:'set [answer] to ((21) * (2))'},{c:'looks',t:'say (answer)'}],
+ example:py`def double(n):
+    return n * 2
+
+answer = double(21)
+print(answer)`,
+ quiz:{q:'def add(a, b): return a + b. What is add(2, 3)?', o:['5','23','"a + b"','None'], a:0, why:'The function adds 2 and 3 and returns 5.'},
+ task:`Write a function <code>is_low(battery)</code> that <b>returns</b> <code>True</code> if battery is below 20, and <code>False</code> otherwise. Then print <code>is_low(10)</code> and <code>is_low(80)</code>.`,
+ starter:py`def is_low(battery):
+    # return True or False here
+    pass
+
+print(is_low(10))
+print(is_low(80))
+`,
+ hints:['Inside the function: if battery < 20: return True   else: return False','Shortcut: return battery < 20 (the comparison is already True or False!)'],
+ solution:py`def is_low(battery):
+    return battery < 20
+
+print(is_low(10))
+print(is_low(80))`,
+ check:py`
+f = ns.get('is_low')
+if not callable(f):
+    fail("I can't find a function called is_low.")
+if not uses('return'):
+    fail("Use return to hand back True or False.")
+for b, want in [(10, True), (19, True), (20, False), (80, False), (0, True)]:
+    got = f(b)
+    if got != want:
+        fail("is_low(" + str(b) + ") should return " + str(want) + " but returned " + repr(got))
+`},
+{id:'hubwrite', w:6, robot:1, title:'Hello, hub!',
+ learn:HUB_INTRO + `<p>The practice hub on the right acts like the real one. <code>light_matrix.write("Hi!")</code> scrolls text across the 5×5 lights.</p>`,
+ vocab:[['import','bring in a toolbox of code'],['module','a toolbox, like hub or runloop'],['async def','a function that is allowed to wait']],
+ scratch:[{c:'events',t:'when program starts',hat:1},{c:'light',t:'write (Hi!)'}],
+ example:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.write("Hi!")
+
+runloop.run(main())`,
+ quiz:{q:'What does import do?', o:['Brings a toolbox of code into your program','Prints text','Makes the robot drive','Deletes a file'], a:0, why:'import hub gives you the tools for the lights, sound and buttons.'},
+ task:`Make the hub scroll <b>your name</b> instead of Hi!`,
+ starter:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.write("Hi!")
+
+runloop.run(main())
+`,
+ hints:['Only change the text inside the quotes.','light_matrix.write("Sam")'],
+ solution:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.write("Sam")
+
+runloop.run(main())`,
+ check:py`
+w = [e for e in events if e['t'] == 'write']
+if not w:
+    fail("Nothing was written on the light matrix. Is runloop.run(main()) still at the bottom?")
+if all(e['text'].strip().lower() in ('hi!', 'hi') for e in w):
+    fail("Change Hi! to your name.")
+`},
+{id:'hubimages', w:6, robot:1, title:'Pictures and waiting',
+ learn:`<p><code>light_matrix.show_image(light_matrix.IMAGE_HAPPY)</code> shows a picture. There are lots: HEART, SAD, SURPRISED, GHOST, DUCK, SKULL, YES, NO, ARROW_N…</p><p><code>await runloop.sleep_ms(1000)</code> waits 1000 milliseconds. 1000 ms = 1 second. Without a wait, the pictures change so fast you would only see the last one!</p>`,
+ vocab:[['millisecond','one thousandth of a second (1000 ms = 1 s)'],['constant','a value that never changes, written in CAPITALS']],
+ scratch:[{c:'light',t:'turn on [happy face] for (1) seconds'},{c:'light',t:'turn on [heart]'}],
+ example:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.show_image(light_matrix.IMAGE_HAPPY)
+    await runloop.sleep_ms(1000)
+    light_matrix.show_image(light_matrix.IMAGE_HEART)
+
+runloop.run(main())`,
+ quiz:{q:'How long does await runloop.sleep_ms(2000) wait?', o:['2 milliseconds','2 seconds','2000 seconds','It does not wait'], a:1, why:'2000 milliseconds is 2 seconds.'},
+ task:`Make a face animation: show <code>IMAGE_HAPPY</code>, wait 1 second, show <code>IMAGE_SURPRISED</code>, wait 1 second, then show <code>IMAGE_HEART</code>.`,
+ starter:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.show_image(light_matrix.IMAGE_HAPPY)
+    await runloop.sleep_ms(1000)
+    # show IMAGE_SURPRISED, wait, then show IMAGE_HEART
+
+runloop.run(main())
+`,
+ hints:['Copy the two lines that show a picture and wait, then change HAPPY to SURPRISED.','Last line inside main: light_matrix.show_image(light_matrix.IMAGE_HEART). Keep everything indented!'],
+ solution:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.show_image(light_matrix.IMAGE_HAPPY)
+    await runloop.sleep_ms(1000)
+    light_matrix.show_image(light_matrix.IMAGE_SURPRISED)
+    await runloop.sleep_ms(1000)
+    light_matrix.show_image(light_matrix.IMAGE_HEART)
+
+runloop.run(main())`,
+ check:py`
+names = [e['name'] for e in events if e['t'] == 'image']
+want = ['HAPPY', 'SURPRISED', 'HEART']
+i = 0
+for n in names:
+    if i < 3 and n == want[i]:
+        i += 1
+if i < 3:
+    fail("I saw these pictures: " + (", ".join(names) or "none") + ". I need HAPPY, then SURPRISED, then HEART.")
+if len([e for e in events if e['t'] == 'sleep' and e['ms'] >= 500]) < 2:
+    fail("Add a wait between the pictures: await runloop.sleep_ms(1000)")
+`},
+{id:'hubsound', w:6, robot:1, title:'Beep! Making sounds',
+ learn:`<p><code>await sound.beep(262, 500, 100)</code> plays a beep. The three numbers are <b>frequency</b> (how high), <b>duration</b> in milliseconds (how long) and <b>volume</b> (0 to 100).</p><p>Bigger frequency = higher note. Some notes: C 262, D 294, E 330, F 349, G 392, A 440, B 494, high C 523.</p>`,
+ vocab:[['frequency','how high or low a sound is, in hertz (Hz)'],['argument','a value you pass into a function call']],
+ scratch:[{c:'sound',t:'play beep (262) for (0.3) seconds'},{c:'sound',t:'play beep (330) for (0.3) seconds'}],
+ scratchNote:'Scratch\'s Music extension has a "play note" block that works the same way.',
+ example:py`from hub import sound
+import runloop
+
+async def main():
+    await sound.beep(262, 300, 100)
+    await sound.beep(330, 300, 100)
+    await sound.beep(392, 300, 100)
+
+runloop.run(main())`,
+ quiz:{q:'Which beep is the highest?', o:['sound.beep(262, 500, 100)','sound.beep(523, 100, 100)','sound.beep(330, 900, 100)','sound.beep(100, 500, 100)'], a:1, why:'The first number is the frequency. 523 is the biggest, so it is the highest note.'},
+ task:`Make a <b>power-up sound</b>: at least 3 beeps in a row, each one <b>higher</b> than the one before.`,
+ starter:py`from hub import sound
+import runloop
+
+async def main():
+    await sound.beep(262, 300, 100)
+    # add two more beeps, each one higher
+
+runloop.run(main())
+`,
+ hints:['Copy the beep line twice, keeping the indent.','Change the first number to make each beep higher, like 262, then 392, then 523.'],
+ solution:py`from hub import sound
+import runloop
+
+async def main():
+    await sound.beep(262, 300, 100)
+    await sound.beep(392, 300, 100)
+    await sound.beep(523, 300, 100)
+
+runloop.run(main())`,
+ check:py`
+b = [e for e in events if e['t'] == 'beep']
+if len(b) < 3:
+    fail("I heard " + str(len(b)) + " beep(s). I need at least 3.")
+if not any(b[i]['freq'] < b[i+1]['freq'] < b[i+2]['freq'] for i in range(len(b) - 2)):
+    fail("Make each beep higher than the one before it. The first number is the frequency.")
+`},
+{id:'await', w:6, robot:1, title:'Wait for it: async and await',
+ learn:`<p>Scratch has two sound blocks: <b>start sound</b> starts it and moves on right away, while <b>play sound until done</b> waits. Python makes you choose too!</p><p><code>await</code> means <b>wait until this finishes</b> before going to the next line. Without <code>await</code>, the robot starts the beep and rushes on, so all your beeps pile up at the same moment.</p><p><code>async def</code> marks a function that is <b>allowed</b> to wait. You can only use <code>await</code> inside one. Scratch can also run two scripts at once (two green-flag hats): in Python, <code>runloop.run(main(), blink())</code> runs two async functions at the same time.</p>`,
+ vocab:[['await','wait for this to finish before moving on'],['async','a function that can wait without freezing everything'],['at the same time','two things running together, like two Scratch scripts']],
+ scratch:[{c:'sound',t:'start sound [Beep]'},{c:'sound',t:'play sound [Beep] until done'}],
+ scratchNote:'start sound is like no await. play sound until done is like await.',
+ example:py`from hub import sound, light_matrix
+import runloop
+
+async def music():
+    for f in [262, 330, 392, 523]:
+        await sound.beep(f, 300, 100)
+
+async def blink():
+    for i in range(4):
+        light_matrix.show_image(light_matrix.IMAGE_HEART)
+        await runloop.sleep_ms(150)
+        light_matrix.clear()
+        await runloop.sleep_ms(150)
+
+runloop.run(music(), blink())`,
+ quiz:{q:'What happens if you forget await before sound.beep?', o:['The beep never plays','The robot starts the beep and moves on right away','The program crashes','It plays twice as long'], a:1, why:'Without await the beep starts, but the next line runs immediately, so beeps overlap.'},
+ task:`These three beeps all blast at once because nobody waits! Fix it so they play <b>one after another</b>, with a short rest of 200 ms between them. Run it before and after to hear the difference.`,
+ starter:py`from hub import sound
+import runloop
+
+async def main():
+    sound.beep(262, 400, 100)
+    sound.beep(330, 400, 100)
+    sound.beep(392, 400, 100)
+
+runloop.run(main())
+`,
+ hints:['Put await in front of every sound.beep.','Between beeps add: await runloop.sleep_ms(200)'],
+ solution:py`from hub import sound
+import runloop
+
+async def main():
+    await sound.beep(262, 400, 100)
+    await runloop.sleep_ms(200)
+    await sound.beep(330, 400, 100)
+    await runloop.sleep_ms(200)
+    await sound.beep(392, 400, 100)
+
+runloop.run(main())`,
+ check:py`
+b = [e for e in events if e['t'] == 'beep']
+if len(b) < 3:
+    fail("I need all 3 beeps.")
+for i in range(len(b) - 1):
+    if b[i+1]['at'] - b[i]['at'] < b[i]['ms'] - 30:
+        fail("Beep " + str(i + 2) + " started before beep " + str(i + 1) + " finished. Put await in front of each sound.beep.")
+if len([e for e in events if e['t'] == 'sleep' and e['ms'] >= 100]) < 2:
+    fail("They play in order now! Add a 200 ms rest between the beeps: await runloop.sleep_ms(200)")
+`},
+{id:'button', w:6, robot:1, title:'Sound when a button is pressed',
+ learn:`<p>The hub has a left and right button. <code>button.pressed(button.LEFT)</code> is more than 0 while the left button is held down.</p><p>To wait for a press, loop until it happens, resting a tiny bit each time:</p><pre class="pyshow">while not button.pressed(button.LEFT):
+    await runloop.sleep_ms(10)</pre><p>The shortcut is <code>await runloop.until(lambda: button.pressed(button.LEFT))</code>.</p>`,
+ vocab:[['input','information coming into the program, like a button press'],['event','something that happens, like a press']],
+ scratch:[{c:'events',t:'when [left] button pressed',hat:1},{c:'sound',t:'play beep (440) for (0.3) seconds'}],
+ scratchNote:'Scratch uses an event hat block. In Python, we wait for the press in a loop.',
+ example:py`from hub import button, sound
+import runloop
+
+async def main():
+    while not button.pressed(button.LEFT):
+        await runloop.sleep_ms(10)
+    await sound.beep(440, 300, 100)
+
+runloop.run(main())`,
+ quiz:{q:'Why put await runloop.sleep_ms(10) inside the waiting loop?', o:['To make the beep longer','So the hub can rest and check again instead of freezing','It turns on the light','It is not needed'], a:1, why:'The short await lets the robot do other things (like notice the button!) between checks.'},
+ task:`Make a doorbell: <b>3 times</b> in a row, wait for the <b>left</b> button on the practice hub (click the ◀ button), then beep and show <code>IMAGE_HAPPY</code>. Click Run, then press the button 3 times.`,
+ starter:py`from hub import button, sound, light_matrix
+import runloop
+
+async def main():
+    for i in range(3):
+        # wait for the left button
+
+        # then beep and show IMAGE_HAPPY
+
+        await runloop.sleep_ms(300)
+        light_matrix.clear()
+
+runloop.run(main())
+`,
+ hints:['Inside the for loop: while not button.pressed(button.LEFT):  then indented more:  await runloop.sleep_ms(10)','After the while loop (same indent as while): await sound.beep(440, 300, 100) and light_matrix.show_image(light_matrix.IMAGE_HAPPY)'],
+ solution:py`from hub import button, sound, light_matrix
+import runloop
+
+async def main():
+    for i in range(3):
+        while not button.pressed(button.LEFT):
+            await runloop.sleep_ms(10)
+        await sound.beep(440, 300, 100)
+        light_matrix.show_image(light_matrix.IMAGE_HAPPY)
+        await runloop.sleep_ms(300)
+        light_matrix.clear()
+
+runloop.run(main())`,
+ check:py`
+presses = [e for e in events if e['t'] == 'press' and e['which'] == 'LEFT']
+beeps = [e for e in events if e['t'] == 'beep']
+if 'button.pressed' not in code_nc and 'button' not in code_nc:
+    fail("Use button.pressed(button.LEFT) to wait for the button.")
+if len(presses) < 3:
+    fail("I saw " + str(len(presses)) + " left-button press(es). Run again and press the left button 3 times.")
+if len(beeps) < 3 or beeps[0]['at'] < presses[0]['at']:
+    fail("Each press should make a beep, and the first beep should come after the first press.")
+if len([e for e in events if e['t'] == 'image' and e['name'] == 'HAPPY']) < 3:
+    fail("Show IMAGE_HAPPY after each beep.")
+`},
+{id:'alarm', w:6, robot:1, title:'Robot alarm: loops on the hub',
+ learn:`<p>Everything you learned works on the robot: variables, loops, if and functions. The hub's center button has a light you can color: <code>light.color(light.POWER, color.RED)</code>. Colors include RED, GREEN, BLUE, YELLOW, ORANGE, MAGENTA, WHITE and BLACK (off).</p>`,
+ vocab:[['loop','code that repeats (still true on robots!)']],
+ scratch:[{c:'control',t:'repeat (5)',kids:[{c:'light',t:'set Center Button light to [red]'},{c:'sound',t:'play beep (880) for (0.2) seconds'},{c:'light',t:'set Center Button light to [off]'},{c:'control',t:'wait (0.2) seconds'}]}],
+ example:py`from hub import light
+import color
+import runloop
+
+async def main():
+    light.color(light.POWER, color.GREEN)
+    await runloop.sleep_ms(500)
+    light.color(light.POWER, color.BLUE)
+
+runloop.run(main())`,
+ quiz:{q:'Which color turns the center light off?', o:['color.WHITE','color.BLACK','color.OFF','color.NONE'], a:1, why:'Black means no light.'},
+ task:`Build an alarm with a <b>for loop</b> that repeats 5 times: turn the light <code>RED</code> and beep high (880) for 200 ms, then turn the light <code>BLACK</code> and wait 200 ms.`,
+ starter:py`from hub import light, sound
+import color
+import runloop
+
+async def main():
+    # put these 4 lines inside a loop that repeats 5 times
+    light.color(light.POWER, color.RED)
+    await sound.beep(880, 200, 100)
+    light.color(light.POWER, color.BLACK)
+    await runloop.sleep_ms(200)
+
+runloop.run(main())
+`,
+ hints:['Add for i in range(5): above the 4 lines.','Select the 4 lines and press Tab to indent them one more step, so they are inside the loop.'],
+ solution:py`from hub import light, sound
+import color
+import runloop
+
+async def main():
+    for i in range(5):
+        light.color(light.POWER, color.RED)
+        await sound.beep(880, 200, 100)
+        light.color(light.POWER, color.BLACK)
+        await runloop.sleep_ms(200)
+
+runloop.run(main())`,
+ check:py`
+if not (uses('for') or uses('while')):
+    fail("Use a loop so you don't copy the lines 5 times.")
+reds = [e for e in events if e['t'] == 'light' and e['color'] == 'RED']
+beeps = [e for e in events if e['t'] == 'beep']
+if len(reds) < 5 or len(beeps) < 5:
+    fail("I saw " + str(len(reds)) + " red flashes and " + str(len(beeps)) + " beeps. I need 5 of each. Are all 4 lines indented inside the loop?")
+`},
+{id:'song', w:6, robot:1, title:'Play a song from a list',
+ learn:`<p>Lists and loops are a perfect team for music. Put the notes in a list and loop through them: <code>for note in notes:</code></p>`,
+ vocab:[['data','information a program uses, like a list of notes']],
+ scratch:[{c:'control',t:'repeat (length of [notes])',kids:[{c:'sound',t:'play beep (item (i) of [notes]) for (0.3) seconds'},{c:'variables',t:'change [i] by (1)'}]}],
+ example:py`from hub import sound
+import runloop
+
+notes = [262, 294, 330]
+
+async def main():
+    for note in notes:
+        await sound.beep(note, 300, 100)
+
+runloop.run(main())`,
+ quiz:{q:'notes = [262, 330, 392]. How many beeps does for note in notes: play?', o:['1','2','3','392'], a:2, why:'One beep per item in the list.'},
+ task:`Add at least 2 more notes to <code>notes</code> (5 or more total), then use a <b>for loop</b> to play every note. Try to make a real tune!`,
+ starter:py`from hub import light_matrix, sound
+import runloop
+
+notes = [262, 294, 330]
+
+async def main():
+    light_matrix.show_image(light_matrix.IMAGE_MUSIC_QUAVER)
+    # use a for loop to play every note in the list
+
+runloop.run(main())
+`,
+ hints:['Make the list longer: notes = [262, 294, 330, 349, 392]','for note in notes:  then indented  await sound.beep(note, 300, 100)'],
+ solution:py`from hub import light_matrix, sound
+import runloop
+
+notes = [262, 294, 330, 349, 392, 440, 494, 523]
+
+async def main():
+    light_matrix.show_image(light_matrix.IMAGE_MUSIC_QUAVER)
+    for note in notes:
+        await sound.beep(note, 300, 100)
+
+runloop.run(main())`,
+ check:py`
+n = ns.get('notes')
+if not isinstance(n, list) or len(n) < 5:
+    fail("Make the notes list have at least 5 notes.")
+if not uses('for'):
+    fail("Use a for loop to play the notes.")
+f = [e['freq'] for e in events if e['t'] == 'beep']
+if f[:len(n)] != n:
+    fail("Play every note in the list, in order: await sound.beep(note, 300, 100) inside the loop.")
+`},
+/* ---- bonus ---- */
+{id:'sum', w:7, bonus:1, title:'Bonus: add it all up',
+ learn:`<p>Loops are great at boring work. Keep a running total: start at 0 and add each number to it.</p>`,
+ task:`Use a loop to add up every number from 1 to 100 and print the total. Don't type the answer yourself!`,
+ starter:py`total = 0
+
+print(total)
+`,
+ hints:['for n in range(1, 101):  then  total = total + n','The print goes after the loop, not inside it.'],
+ solution:py`total = 0
+for n in range(1, 101):
+    total = total + n
+print(total)`,
+ check:py`
+if not (uses('for') or uses('while')):
+    fail("Use a loop to do the adding.")
+if '5050' in code_nc:
+    fail("Nice try! Let the loop find the answer.")
+if not lines or lines[-1] != '5050':
+    fail("The last line should be the total. Is the print inside the loop by mistake? Does range go up to 101?")
+`},
+{id:'buzz', w:7, bonus:1, title:'Bonus: Robot Buzz',
+ learn:`<p><code>%</code> gives the remainder after dividing. If <code>n % 3 == 0</code>, then n can be split into threes exactly, so it is a multiple of 3.</p>`,
+ task:`Print the numbers 1 to 20, but for multiples of 3 print <code>Beep</code>, for multiples of 5 print <code>Boop</code>, and for multiples of both print <code>BeepBoop</code>.`,
+ starter:py`for n in range(1, 21):
+    print(n)
+`,
+ hints:['Check the BeepBoop case first: if n % 3 == 0 and n % 5 == 0:','Then elif n % 3 == 0: Beep, elif n % 5 == 0: Boop, else: print(n)'],
+ solution:py`for n in range(1, 21):
+    if n % 3 == 0 and n % 5 == 0:
+        print("BeepBoop")
+    elif n % 3 == 0:
+        print("Beep")
+    elif n % 5 == 0:
+        print("Boop")
+    else:
+        print(n)`,
+ check:py`
+want = []
+for n in range(1, 21):
+    want.append('BeepBoop' if n % 15 == 0 else 'Beep' if n % 3 == 0 else 'Boop' if n % 5 == 0 else str(n))
+if lines != want:
+    bad = next((i for i in range(20) if i >= len(lines) or lines[i] != want[i]), 0)
+    fail("Line " + str(bad + 1) + " should be " + want[bad] + ".")
+`},
+{id:'backwards', w:7, bonus:1, title:'Bonus: secret backwards code',
+ learn:`<p>You can loop over a string one letter at a time: <code>for letter in word:</code>. Adding a letter to the <b>front</b> of a new string flips it around.</p>`,
+ task:`Write a function <code>backwards(word)</code> that <b>returns</b> the word reversed. <code>backwards("robot")</code> should give <code>"tobor"</code>. Print a few tests.`,
+ starter:py`def backwards(word):
+    result = ""
+    # loop over the letters here
+    return result
+
+print(backwards("robot"))
+`,
+ hints:['for letter in word:','Inside the loop: result = letter + result'],
+ solution:py`def backwards(word):
+    result = ""
+    for letter in word:
+        result = letter + result
+    return result
+
+print(backwards("robot"))`,
+ check:py`
+f = ns.get('backwards')
+if not callable(f):
+    fail("I can't find a function called backwards.")
+for w in ['robot', 'abc', 'python', 'a']:
+    if f(w) != w[::-1]:
+        fail("backwards(\"" + w + "\") should return \"" + w[::-1] + "\" but returned " + repr(f(w)))
+`},
+{id:'pixels', w:7, bonus:1, robot:1, title:'Bonus: pixel painter',
+ learn:`<p><code>light_matrix.set_pixel(x, y, 100)</code> turns on one light. <code>x</code> goes left to right (0 to 4) and <code>y</code> goes top to bottom (0 to 4). The last number is brightness, 0 to 100.</p>`,
+ task:`Use a for loop to draw a diagonal line from the top-left corner (0, 0) to the bottom-right corner (4, 4).`,
+ starter:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.clear()
+    # use a loop and light_matrix.set_pixel(x, y, 100)
+
+runloop.run(main())
+`,
+ hints:['for i in range(5):','Inside the loop: light_matrix.set_pixel(i, i, 100) and maybe await runloop.sleep_ms(200) to watch it draw.'],
+ solution:py`from hub import light_matrix
+import runloop
+
+async def main():
+    light_matrix.clear()
+    for i in range(5):
+        light_matrix.set_pixel(i, i, 100)
+        await runloop.sleep_ms(200)
+
+runloop.run(main())`,
+ check:py`
+on = set((e['x'], e['y']) for e in events if e['t'] == 'pixel' and e['v'] > 0)
+if not uses('for') and not uses('while'):
+    fail("Use a loop to draw the line.")
+miss = [(i, i) for i in range(5) if (i, i) not in on]
+if miss:
+    fail("These pixels are still off: " + str(miss))
+`},
+{id:'show', w:7, bonus:1, robot:1, title:'Bonus: your own light show',
+ learn:`<p>Time to invent! Mix everything: variables, lists, loops, if, your own functions, pictures, lights and beeps.</p>`,
+ task:`Create your own light-and-sound show. It must <b>define your own function</b> (besides main), use a <b>loop</b>, and make the hub do at least <b>12 things</b> (beeps, pictures, lights or pixels).`,
+ starter:py`from hub import light_matrix, sound, light
+import color
+import runloop
+
+async def flash(c):
+    light.color(light.POWER, c)
+    await sound.beep(660, 150, 100)
+
+async def main():
+    await flash(color.GREEN)
+
+runloop.run(main())
+`,
+ hints:['Put await flash(...) inside a for loop with a list of colors.','Add pictures with light_matrix.show_image(...) between flashes.'],
+ solution:py`from hub import light_matrix, sound, light
+import color
+import runloop
+
+async def flash(c):
+    light.color(light.POWER, c)
+    await sound.beep(660, 150, 100)
+
+async def main():
+    for c in [color.RED, color.GREEN, color.BLUE, color.YELLOW]:
+        await flash(c)
+        light_matrix.show_image(light_matrix.IMAGE_HEART)
+        await runloop.sleep_ms(100)
+        light_matrix.clear()
+
+runloop.run(main())`,
+ check:py`
+defs = re.findall(r'^\s*(?:async\s+)?def\s+(\w+)', code_nc, re.M)
+if len([d for d in defs if d != 'main']) < 1:
+    fail("Define at least one function of your own (besides main) with def.")
+if not (uses('for') or uses('while')):
+    fail("Use a loop somewhere in your show.")
+acts = [e for e in events if e['t'] in ('beep', 'image', 'light', 'pixel', 'write', 'clear')]
+if len(acts) < 12:
+    fail("Your show did " + str(len(acts)) + " things. Make it do at least 12!")
+`}
+];
+LEVELS.forEach((l, i) => { l.n = i + 1; l.xp = l.bonus ? 150 : 100; });
+const MAIN = LEVELS.filter(l => !l.bonus);
+const RANKS = [[0,'Spark Plug'],[250,'Circuit Scout'],[600,'Bug Squasher'],[1000,'Loop Legend'],[1500,'Function Pro'],[2100,'Robot Whisperer'],[2700,'Code Commander']];
+const HINT_COST = 20, ANSWER_XP = 30, QUIZ_XP = 20;
+
+/* ---------- state ---------- */
+const KEY = 'bbp-v1';
+let S;
+function blank(){ return {name:'', color:'#ffd23f', earned:{}, quiz:{}, hints:{}, answer:{}, code:{}, bonus:0, shown:[], unlockAll:false, last:''}; }
+function load(){ try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(e) { S = blank(); } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+load();
+const total = () => Object.values(S.earned).reduce((a,b)=>a+b,0) + Object.values(S.quiz).reduce((a,b)=>a+b,0) + (S.bonus||0);
+const solved = id => S.earned[id] != null;
+function unlocked(l){
+  if (S.unlockAll) return true;
+  if (l.bonus) return solved('while');
+  const i = MAIN.indexOf(l);
+  return i === 0 || solved(MAIN[i-1].id);
+}
+function worth(l){ if (S.answer[l.id]) return ANSWER_XP; return Math.max(ANSWER_XP, l.xp - HINT_COST * (S.hints[l.id] || 0)); }
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+
+/* ---------- audio ---------- */
+let AC = null;
+function audio(){ try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch(e) {} return AC; }
+function tone(freq, ms, vol=100, type='square', when=0){
+  const ac = audio(); if (!ac) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  const v = 0.12 * vol / 100;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01);
+  g.gain.setValueAtTime(v, t + Math.max(0.02, ms/1000 - 0.03)); g.gain.linearRampToValueAtTime(0, t + ms/1000);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + ms/1000 + 0.02);
+  return o;
+}
+function yay(){ [523,659,784,1047].forEach((f,i)=>tone(f,140,70,'triangle',i*0.09)); }
+
+/* ---------- Python engine ---------- */
+const WORKER_SRC = `
+self.bbpSend = (s) => postMessage(s);
+self.bbpBtn = {1: 0, 2: 0}; self.bbpUp = {1: 0, 2: 0};
+self.bbpBtnState = (b) => self.bbpBtn[b] ? Math.max(1, Date.now() - self.bbpBtn[b]) : (Date.now() - self.bbpUp[b] < 150 ? 1 : 0);
+let py = null;
+self.onmessage = async (e) => {
+  const m = e.data;
+  if (m.type === 'btn') { if (m.down) self.bbpBtn[m.b] = Date.now(); else { if (self.bbpBtn[m.b]) self.bbpUp[m.b] = Date.now(); self.bbpBtn[m.b] = 0; } return; }
+  if (m.type === 'init') {
+    try {
+      importScripts(m.url + 'pyodide.js');
+      py = await loadPyodide({ indexURL: m.url });
+      py.runPython(m.prelude);
+      py.globals.get('_bbp_setup')(m.images);
+      postMessage(JSON.stringify({ type: 'ready' }));
+    } catch (err) {
+      postMessage(JSON.stringify({ type: 'fatal', msg: String((err && err.message) || err) }));
+    }
+  } else if (m.type === 'run') {
+    try {
+      py.globals.set('_bbp_args', JSON.stringify(m));
+      const res = await py.runPythonAsync('await _bbp_run(_bbp_args)');
+      postMessage(JSON.stringify(Object.assign({ type: 'done', id: m.id }, JSON.parse(res))));
+    } catch (err) {
+      postMessage(JSON.stringify({ type: 'done', id: m.id, ok: false, error: { friendly: 'Something went wrong inside Python. Press Run again.', raw: String(err), line: null } }));
+    }
+  }
+};`;
+
+const Py = {
+  w: null, ready: false, mode: 'worker', cur: null, seq: 0, timer: null, mainPy: null,
+  start(){
+    this.ready = false;
+    setStatus('load', this.mode === 'worker' && this.everReady ? 'Restarting Python…' : 'Python is waking up… (first time takes about 20 seconds)');
+    const init = {type:'init', url:PY_URL, prelude:$('#py-prelude').textContent, images:JSON.stringify(IMAGES)};
+    if (this.mode === 'worker') {
+      try {
+        const url = URL.createObjectURL(new Blob([WORKER_SRC], {type:'text/javascript'}));
+        this.w = new Worker(url);
+        this.w.onmessage = e => this.handle(e.data);
+        this.w.onerror = () => { this.fallback(); };
+        this.w.postMessage(init);
+        this.loadTimer = setTimeout(() => { if (!this.ready) setStatus('load', 'Still downloading Python… hang on'); }, 25000);
+      } catch(e) { this.fallback(); }
+    } else this.startMain(init);
+  },
+  fallback(){
+    if (this.mode === 'main') return;
+    try { this.w && this.w.terminate(); } catch(e) {}
+    this.mode = 'main'; this.start();
+  },
+  async startMain(init){
+    window.bbpSend = s => this.handle(s);
+    window.bbpBtn = {1:0, 2:0}; window.bbpUp = {1:0, 2:0};
+    window.bbpBtnState = b => window.bbpBtn[b] ? Math.max(1, Date.now() - window.bbpBtn[b]) : (Date.now() - window.bbpUp[b] < 150 ? 1 : 0);
+    try {
+      if (!window.loadPyodide) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = PY_URL + 'pyodide.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      this.mainPy = await loadPyodide({indexURL: PY_URL});
+      this.mainPy.runPython(init.prelude);
+      this.mainPy.globals.get('_bbp_setup')(init.images);
+      this.handle(JSON.stringify({type:'ready'}));
+    } catch(e) { this.handle(JSON.stringify({type:'fatal', msg:String(e)})); }
+  },
+  handle(raw){
+    let m; try { m = JSON.parse(raw); } catch(e) { return; }
+    if (m.type === 'ready') { this.ready = true; this.everReady = true; clearTimeout(this.loadTimer); setStatus('ok', 'Python is ready'); return; }
+    if (m.type === 'fatal') {
+      if (this.mode === 'worker') { this.fallback(); return; }
+      setStatus('bad', 'Python could not load. Check the internet and reload the page.'); return;
+    }
+    const c = this.cur; if (!c) return;
+    if (m.type === 'out') c.onOut(m.text);
+    else if (m.type === 'hub') c.onHub(m.ev);
+    else if (m.type === 'done' && m.id === c.id) { clearTimeout(this.timer); this.cur = null; c.resolve(m); }
+  },
+  run(code, check, h){
+    return new Promise(resolve => {
+      if (!this.ready) { resolve({notReady:true}); return; }
+      const id = ++this.seq;
+      this.cur = Object.assign({id, resolve}, h);
+      const msg = {type:'run', id, code, check: check || ''};
+      if (this.mode === 'worker') {
+        this.w.postMessage(msg);
+        this.timer = setTimeout(() => this.kill('timeout'), h.limit || 10000);
+      } else {
+        this.mainPy.globals.set('_bbp_args', JSON.stringify(msg));
+        this.mainPy.runPythonAsync('await _bbp_run(_bbp_args)').then(r => this.handle(JSON.stringify(Object.assign({type:'done', id}, JSON.parse(r)))))
+          .catch(err => this.handle(JSON.stringify({type:'done', id, ok:false, error:{friendly:'Something went wrong inside Python.', raw:String(err)}})));
+      }
+    });
+  },
+  kill(why){
+    const c = this.cur; this.cur = null; clearTimeout(this.timer);
+    if (this.mode === 'worker') { try { this.w.terminate(); } catch(e) {} this.start(); }
+    if (c) c.resolve({ok:false, stopped:why});
+  },
+  btn(b, down){
+    if (this.mode === 'worker' && this.w) this.w.postMessage({type:'btn', b, down});
+    else if (window.bbpBtn) { if (down) window.bbpBtn[b] = Date.now(); else { if (window.bbpBtn[b]) window.bbpUp[b] = Date.now(); window.bbpBtn[b] = 0; } }
+  }
+};
+function setStatus(kind, text){
+  const s = $('#status'); s.className = 'status' + (kind === 'ok' ? ' ok' : kind === 'bad' ? ' bad' : '');
+  $('#statusText').textContent = text;
+}
+
+/* ---------- Virtual hub ---------- */
+const Hub = {
+  el: null, cells: [], scroll: null,
+  html(){ return `<div class="hub" id="hub"><div class="matrix" id="matrix">${'<i></i>'.repeat(25)}</div>
+    <div class="hubctl"><div class="hubbtns"><button class="hb" id="hbL" aria-label="Left button">◀</button><div class="ring" id="ring" title="Center button light"></div><button class="hb" id="hbR" aria-label="Right button">▶</button></div>
+    <div class="spk" id="spk">speaker quiet</div><div class="hubname">practice hub</div></div></div>`; },
+  mount(){
+    this.cells = [...document.querySelectorAll('#matrix i')];
+    const bind = (id, b) => { const el = document.getElementById(id); if (!el) return;
+      const dn = e => { e.preventDefault(); el.classList.add('down'); Py.btn(b, true); };
+      const up = () => { if (el.classList.contains('down')) { el.classList.remove('down'); Py.btn(b, false); } };
+      el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up);
+      el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') dn(e); });
+      el.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') up(); });
+    };
+    bind('hbL', 1); bind('hbR', 2);
+    this.reset();
+  },
+  set(x, y, v){ const c = this.cells[y*5+x]; if (!c) return; if (v <= 0) { c.style.background = ''; c.style.boxShadow = ''; } else { const a = 0.25 + 0.75 * v / 100; c.style.background = `rgba(255,236,170,${a})`; c.style.boxShadow = `0 0 ${4 + v/10}px rgba(255,220,120,${a})`; } },
+  clear(){ this.stopScroll(); for (let y=0;y<5;y++) for (let x=0;x<5;x++) this.set(x,y,0); },
+  image(name){ this.stopScroll(); const p = (IMG[name] || '').split(','); for (let y=0;y<5;y++) for (let x=0;x<5;x++) this.set(x,y,(+((p[y]||'')[x]||0))*11); },
+  stopScroll(){ if (this.scroll) { clearInterval(this.scroll); this.scroll = null; } },
+  write(text, ms){
+    this.clear();
+    const cols = [];
+    const glyph = ch => FONT[ch.toUpperCase()] || FONT['?'];
+    if (text.length === 1) {
+      const g = glyph(text), w = g[0].length, off = Math.floor((5 - w) / 2);
+      for (let y=0;y<5;y++) for (let x=0;x<w;x++) this.set(x+off, y, g[y][x] === '1' ? 100 : 0);
+      return;
+    }
+    for (let i=0;i<5;i++) cols.push([0,0,0,0,0]);
+    for (const ch of text) { const g = glyph(ch); for (let x=0;x<g[0].length;x++) cols.push([0,1,2,3,4].map(y => g[y][x] === '1' ? 100 : 0)); cols.push([0,0,0,0,0]); }
+    for (let i=0;i<4;i++) cols.push([0,0,0,0,0]);
+    let pos = 0; const step = Math.max(40, (ms || 500) / 6);
+    const draw = () => { for (let x=0;x<5;x++) for (let y=0;y<5;y++) this.set(x, y, (cols[pos+x]||[0,0,0,0,0])[y]); pos++; if (pos + 5 > cols.length) this.stopScroll(); };
+    draw(); this.scroll = setInterval(draw, step);
+  },
+  light(c){ const map = {BLACK:'#ddd',MAGENTA:'#ff3fb4',VIOLET:'#8a4bff',BLUE:'#2350ff',AZURE:'#2aa7ff',TURQUOISE:'#18d1c0',GREEN:'#17c37b',YELLOW:'#ffd23f',ORANGE:'#ff8a1f',RED:'#ff2d3d',WHITE:'#ffffff'};
+    const r = $('#ring'); if (!r) return; const col = map[c] || '#ddd'; r.style.borderColor = col; r.style.boxShadow = c && c !== 'BLACK' ? `0 0 0 2px #b9bbb0, 0 0 16px ${col}` : '0 0 0 2px #b9bbb0'; },
+  beep(f, ms, vol){ tone(f, ms, vol); const s = $('#spk'); if (!s) return; s.textContent = '♪ ' + Math.round(f) + ' Hz'; s.classList.add('on'); clearTimeout(this.bt); this.bt = setTimeout(() => { s.textContent = 'speaker quiet'; s.classList.remove('on'); }, ms); },
+  reset(){ this.clear(); this.light('BLACK'); },
+  ev(e){
+    if (e.t === 'write') this.write(e.text, e.ms);
+    else if (e.t === 'image') this.image(e.name);
+    else if (e.t === 'clear') this.clear();
+    else if (e.t === 'pixel') { this.stopScroll(); this.set(e.x, e.y, e.v); }
+    else if (e.t === 'light') this.light(e.color);
+    else if (e.t === 'beep') this.beep(e.freq, e.ms, e.vol);
+  }
+};
+
+/* ---------- Editor ---------- */
+let ED = null;
+function makeEditor(){
+  const host = document.createElement('div'); host.style.cssText = 'flex:1;display:flex;min-height:0';
+  if (window.CodeMirror) {
+    const cm = CodeMirror(host, {mode:'python', lineNumbers:true, indentUnit:4, tabSize:4, matchBrackets:true, autoCloseBrackets:true, lineWrapping:false,
+      extraKeys:{Tab: c => c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection('    ', 'end'), 'Shift-Tab': c => c.indentSelection('subtract'),
+        'Cmd-Enter': () => doRun(), 'Ctrl-Enter': () => doRun()}});
+    cm.on('change', () => { clearErr(); if (ED.onChange) ED.onChange(); });
+    let errLine = null;
+    function clearErr(){ if (errLine != null) { cm.removeLineClass(errLine, 'background', 'err-line'); errLine = null; } }
+    ED = {cm:true, host, get:() => cm.getValue(), set:v => { cm.setValue(v); cm.clearHistory(); }, refresh:() => setTimeout(() => cm.refresh(), 0), focus:() => cm.focus(),
+      mark:n => { clearErr(); if (n && n <= cm.lineCount()) { errLine = n - 1; cm.addLineClass(errLine, 'background', 'err-line'); } }, clearErr};
+  } else {
+    const ta = document.createElement('textarea'); ta.className = 'fallback-ed'; ta.spellcheck = false; host.appendChild(ta);
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Tab') { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText('    ', s, ta.selectionEnd, 'end'); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); doRun(); }
+      else if (e.key === 'Enter') { const s = ta.selectionStart, line = ta.value.slice(0, s).split('\n').pop(); let ind = line.match(/^ */)[0]; if (/:\s*$/.test(line)) ind += '    '; e.preventDefault(); ta.setRangeText('\n' + ind, s, ta.selectionEnd, 'end'); }
+    });
+    ta.addEventListener('input', () => ED.onChange && ED.onChange());
+    ED = {host, get:() => ta.value, set:v => { ta.value = v; }, refresh(){}, focus:() => ta.focus(), mark(){}, clearErr(){}};
+  }
+}
+function showCode(el, code){
+  if (window.CodeMirror && CodeMirror.runMode) { el.textContent = ''; CodeMirror.runMode(code, 'python', el); }
+  else el.textContent = code;
+}
+
+/* ---------- Scratch blocks ---------- */
+function blockText(t){
+  let s = esc(t);
+  let guard = 0;
+  while (/\(([^()]*)\)/.test(s) && guard++ < 20) s = s.replace(/\(([^()]*)\)/g, '<span class="ov">$1</span>');
+  s = s.replace(/\[([^\[\]]*)\]/g, '<span class="dd">$1 ▾</span>');
+  s = s.replace(/&lt;(.*)&gt;/g, '<span class="hx">$1</span>');
+  return s;
+}
+function blocks(list){
+  return list.map(b => {
+    if (b.gap) return '<div style="height:14px"></div>';
+    const col = BC[b.c] || '#888';
+    if (b.kids) {
+      return `<div class="c" style="--c:${col}"><div class="blk" style="background:${col}">${blockText(b.t)}</div><div class="c-in"><div class="stack">${blocks(b.kids)}</div></div>` +
+        (b.els ? `<div class="c-mid">else</div><div class="c-in"><div class="stack">${blocks(b.els)}</div></div>` : '') + `<div class="c-f"></div></div>`;
+    }
+    return `<div class="blk${b.hat ? ' hat' : ''}" style="background:${col}">${blockText(b.t)}</div>`;
+  }).join('');
+}
+
+/* ---------- Sidebar ---------- */
+function rankFor(p){ let r = RANKS[0], nx = null; for (const k of RANKS) { if (p >= k[0]) r = k; else { nx = k; break; } } return {r, nx}; }
+let shownPts = null;
+function renderPlayer(){
+  const p = total(), {r, nx} = rankFor(p);
+  const pct = nx ? Math.round(100 * (p - r[0]) / (nx[0] - r[0])) : 100;
+  $('#player').innerHTML = `<div class="who"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="6" width="24" height="19" rx="6" fill="${esc(S.color)}"/><circle cx="11" cy="15" r="2.6" fill="#141a33"/><circle cx="19" cy="15" r="2.6" fill="#141a33"/><rect x="13.5" y="1" width="3" height="6" rx="1.5" fill="${esc(S.color)}"/></svg><span>${esc(S.name || 'Player')}</span><button id="switchP">switch</button></div>
+    <div class="pts"><b id="ptsNum">${shownPts == null ? p : shownPts}</b><span>points</span></div>
+    <div class="rank">${esc(r[1])}</div><div class="bar"><i style="width:${pct}%"></i></div>
+    <div class="next">${nx ? `${nx[0] - p} more to become ${esc(nx[1])}` : 'Top rank reached!'}</div>`;
+  $('#switchP').onclick = () => confirmBox('Switch player?', 'This clears the progress saved on this computer so someone new can play.', 'Yes, start fresh', () => { S = blank(); save(); welcome(); renderAll(); });
+  countUp(p);
+}
+function countUp(to){
+  const el = $('#ptsNum'); if (!el) return;
+  const from = shownPts == null ? to : shownPts; shownPts = to;
+  if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = to; return; }
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function renderNav(){
+  const cur = location.hash.slice(1);
+  let h = `<div class="world"><button class="lv ${cur==='sheet'?'on':''}" data-go="sheet"><span class="dot">≡</span>Scratch → Python cheat sheet</button><button class="lv ${cur==='playground'?'on':''}" data-go="playground"><span class="dot">✎</span>Playground</button></div>`;
+  for (const w of WORLDS) {
+    const ls = LEVELS.filter(l => l.w === w.id);
+    h += `<div class="world"><h3>${w.id < 7 ? 'World ' + w.id + ': ' : ''}${esc(w.name)}</h3>` + ls.map(l => {
+      const lock = !unlocked(l), done = solved(l.id);
+      return `<button class="lv ${cur==='l-'+l.id?'on':''} ${done?'done':''} ${lock?'locked':''}" data-go="l-${l.id}" ${lock?'aria-disabled="true" title="Finish the mission before this one to unlock"':''}><span class="dot">${done ? '✓' : lock ? '🔒︎' : l.n}</span>${esc(l.title.replace(/^Bonus: /,''))}<span class="xp">${done ? '+' + S.earned[l.id] : l.xp}</span></button>`;
+    }).join('') + '</div>';
+  }
+  $('#nav').innerHTML = h;
+  $('#nav').querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    const id = b.dataset.go;
+    if (id.startsWith('l-') && !unlocked(LEVELS.find(l => 'l-' + l.id === id))) { toastMsg('Locked! Finish the mission before it first.', true); return; }
+    location.hash = id;
+  });
+}
+function renderAll(){ renderPlayer(); renderNav(); }
+
+/* ---------- Views ---------- */
+let CUR = null, running = false;
+function route(){
+  const h = location.hash.slice(1);
+  if (h === 'sheet') return viewSheet();
+  if (h === 'playground') return viewPlayground();
+  let l = LEVELS.find(x => 'l-' + x.id === h);
+  if (!l || !unlocked(l)) l = LEVELS.find(x => x.id === S.last && unlocked(x)) || MAIN.find(x => !solved(x.id) && unlocked(x)) || MAIN[0];
+  if (location.hash.slice(1) !== 'l-' + l.id) { history.replaceState(null, '', '#l-' + l.id); }
+  viewLevel(l);
+}
+function ideHTML(robot, extraTools=''){
+  return `<div class="ide"><div class="edbox"><div class="tools"><button class="btn run" id="runBtn">▶ Run</button>${extraTools}<span class="sp"></span><span class="small" style="color:#7e89b8">⌘ + Enter runs</span></div><div id="edhost"></div></div>
+   <div class="rcol">${robot ? Hub.html() : ''}<div class="console" id="console"><span class="lbl">Output</span><span class="hint0">Press Run to see what your code does.</span></div></div></div>`;
+}
+function mountEditor(code, onChange){
+  if (!ED || (!ED.cm && window.CodeMirror)) makeEditor();
+  $('#edhost').appendChild(ED.host); ED.set(code); ED.onChange = onChange; ED.refresh();
+  $('#runBtn').onclick = () => doRun();
+}
+function viewLevel(l){
+  CUR = {kind:'level', l}; S.last = l.id; save(); renderNav();
+  const got = solved(l.id);
+  const q = l.quiz;
+  $('#view').innerHTML = `
+  <div class="lv-head"><div><div class="crumb">${l.bonus ? 'Bonus mission' : 'World ' + l.w + ' · Mission ' + l.n}</div><h1>${esc(l.title)}</h1></div>
+   <div class="worth ${got ? 'got' : ''}" id="worth">${got ? 'Solved · +' + S.earned[l.id] : 'Worth +' + worth(l)}</div></div>
+  <section class="card learn"><h2>Learn</h2>${l.learn}${l.vocab ? `<div class="vocab">${l.vocab.map(v => `<span><b>${esc(v[0])}</b>${esc(v[1])}</span>`).join('')}</div>` : ''}</section>
+  ${l.scratch ? `<section class="card"><h2>Scratch vs Python</h2><div class="compare"><div><h3>Scratch blocks</h3><div class="stack">${blocks(l.scratch)}</div>${l.scratchNote ? `<p class="small" style="margin:10px 0 0">${esc(l.scratchNote)}</p>` : ''}</div><div class="arr" aria-hidden="true">→</div>
+   <div><h3>Python</h3><pre class="pyshow" id="exCode"></pre><div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="runEx">▶ Run this example</button></div></div></div></section>` : ''}
+  ${q ? `<section class="card quiz"><h2>Quick check <span class="small">${S.quiz[l.id] != null ? '' : '+' + QUIZ_XP + ' if right on the first try'}</span></h2><p style="margin:0;font-weight:700">${esc(q.q)}</p><div class="opts">${q.o.map((o, i) => `<button class="opt" data-i="${i}"><code style="background:none;border:0;padding:0">${esc(o)}</code></button>`).join('')}</div><div class="why" id="why"></div></section>` : ''}
+  <section class="card mission"><h2>Your mission</h2><p>${l.task}</p>
+   ${ideHTML(l.robot, `<button class="btn ghost" id="hintBtn"></button><button class="btn ghost" id="ansBtn">Show answer</button><button class="btn ghost" id="resetBtn">Reset code</button>`)}
+   <div class="hints" id="hints"></div>
+   ${l.robot ? `<div class="realbox"><button class="btn ghost" id="copyBtn">Copy code for the real robot</button><span class="small">Paste it into a new Python project in the SPIKE app.</span></div>` : ''}
+   <div class="after" id="after"></div></section>`;
+  if (l.scratch) { showCode($('#exCode'), l.example); $('#runEx').onclick = () => doRun(l.example, true); }
+  if (q) bindQuiz(l);
+  mountEditor(S.code[l.id] != null ? S.code[l.id] : l.starter, () => { S.code[l.id] = ED.get(); saveSoon(); });
+  if (l.robot) Hub.mount();
+  renderHints(l);
+  $('#hintBtn').onclick = () => {
+    const n = S.hints[l.id] || 0;
+    if (n >= l.hints.length) return;
+    if (!solved(l.id)) S.hints[l.id] = n + 1; else S.hints[l.id] = n + 1;
+    save(); renderHints(l); updateWorth(l);
+  };
+  $('#ansBtn').onclick = () => {
+    if (S.answer[l.id]) { renderHints(l); return; }
+    if (solved(l.id)) { S.answer[l.id] = true; save(); renderHints(l); return; }
+    confirmBox('Show the answer?', `You can still solve the mission, but it will only be worth +${ANSWER_XP}. Try a hint first?`, 'Show me', () => { S.answer[l.id] = true; save(); renderHints(l); updateWorth(l); });
+  };
+  $('#resetBtn').onclick = () => confirmBox('Reset your code?', 'This puts the starting code back. Your points stay.', 'Reset', () => { ED.set(l.starter); S.code[l.id] = l.starter; save(); });
+  const cb = $('#copyBtn'); if (cb) cb.onclick = async () => { try { await navigator.clipboard.writeText(ED.get()); cb.textContent = 'Copied!'; } catch(e) { cb.textContent = 'Select the code and press ⌘ C'; } setTimeout(() => cb.textContent = 'Copy code for the real robot', 2000); };
+  if (got) showNext(l, false);
+  window.scrollTo(0, 0);
+}
+let saveT; function saveSoon(){ clearTimeout(saveT); saveT = setTimeout(save, 400); }
+function updateWorth(l){ const w = $('#worth'); if (w && !solved(l.id)) w.textContent = 'Worth +' + worth(l); }
+function renderHints(l){
+  const n = S.hints[l.id] || 0, box = $('#hints');
+  let h = l.hints.slice(0, n).map((t, i) => `<div>Hint ${i + 1}: ${esc(t)}</div>`).join('');
+  if (S.answer[l.id]) h += `<div>Answer:<pre class="pyshow" id="ansCode"></pre></div>`;
+  box.innerHTML = h;
+  if (S.answer[l.id]) showCode($('#ansCode'), l.solution);
+  const hb = $('#hintBtn');
+  if (n >= l.hints.length) { hb.textContent = 'No more hints'; hb.disabled = true; }
+  else hb.textContent = solved(l.id) || S.answer[l.id] ? `Hint ${n + 1}` : `Hint ${n + 1} (−${HINT_COST})`;
+}
+function bindQuiz(l){
+  const q = l.quiz, done = S.quiz[l.id] != null, why = $('#why');
+  const opts = [...document.querySelectorAll('.quiz .opt')];
+  const finish = () => { opts.forEach(o => o.disabled = true); opts[q.a].classList.add('right'); why.textContent = q.why; };
+  if (done) { finish(); return; }
+  let tries = 0;
+  opts.forEach(b => b.onclick = () => {
+    const i = +b.dataset.i; tries++;
+    if (i === q.a) { S.quiz[l.id] = tries === 1 ? QUIZ_XP : 0; save(); finish(); if (tries === 1) { award(QUIZ_XP); why.textContent = 'Correct! ' + q.why; } else why.textContent = 'Got it. ' + q.why; renderAll(); }
+    else { b.classList.add('wrong'); b.disabled = true; why.textContent = 'Not that one. Try again!'; }
+  });
+}
+function viewPlayground(){
+  CUR = {kind:'play'}; renderNav();
+  $('#view').innerHTML = `<div class="lv-head"><div><div class="crumb">No points here, just play</div><h1>Playground</h1></div></div>
+   <section class="card mission"><p class="pg-note">Write anything you want. The practice hub works here too. Your code is saved on this computer.</p>
+   ${ideHTML(true, '<button class="btn ghost" id="pgHub">Start from robot template</button><button class="btn stop" id="pgStop" hidden>Stop</button>')}</section>`;
+  const tpl = py`from hub import light_matrix, sound, light, button
+import color
+import runloop
+
+async def main():
+    light_matrix.write("Go!")
+    await sound.beep(440, 300, 100)
+
+runloop.run(main())
+`;
+  mountEditor(S.code._play != null ? S.code._play : py`# Try anything!
+for i in range(3):
+    print("Beep", i)
+`, () => { S.code._play = ED.get(); saveSoon(); });
+  Hub.mount();
+  $('#pgHub').onclick = () => { ED.set(tpl); S.code._play = tpl; save(); };
+}
+function viewSheet(){
+  CUR = {kind:'sheet'}; renderNav();
+  const rows = [
+   [[{c:'looks',t:'say (Hello!)'}], 'print("Hello!")'],
+   [[{c:'variables',t:'set [score] to (0)'}], 'score = 0'],
+   [[{c:'variables',t:'change [score] by (1)'}], 'score = score + 1\nscore += 1'],
+   [[{c:'looks',t:'say (join (Hi ) (name))'}], 'print(f"Hi {name}")'],
+   [[{c:'control',t:'repeat (10)',kids:[{c:'looks',t:'say (Hi)'}]}], 'for i in range(10):\n    print("Hi")'],
+   [[{c:'control',t:'forever',kids:[{c:'looks',t:'say (Hi)'}]}], 'while True:\n    print("Hi")'],
+   [[{c:'control',t:'repeat until <(x) = (0)>',kids:[{c:'variables',t:'change [x] by (-1)'}]}], 'while x != 0:\n    x = x - 1'],
+   [[{c:'control',t:'if <(x) > (5)> then',kids:[{c:'looks',t:'say (Big)'}],els:[{c:'looks',t:'say (Small)'}]}], 'if x > 5:\n    print("Big")\nelse:\n    print("Small")'],
+   [[{c:'lists',t:'add (beep) to [sounds]'}], 'sounds.append("beep")'],
+   [[{c:'lists',t:'item (1) of [sounds]'}], 'sounds[0]   # Python starts at 0!'],
+   [[{c:'myblocks',t:'define greet (name)',hat:1},{c:'looks',t:'say (name)'}], 'def greet(name):\n    print(name)'],
+   [[{c:'events',t:'when program starts',hat:1}], 'async def main():\n    ...\n\nrunloop.run(main())'],
+   [[{c:'control',t:'wait (1) seconds'}], 'await runloop.sleep_ms(1000)'],
+   [[{c:'sound',t:'start sound [Beep]'}], 'sound.beep(440, 500, 100)   # no await: moves on'],
+   [[{c:'sound',t:'play sound [Beep] until done'}], 'await sound.beep(440, 500, 100)'],
+   [[{c:'light',t:'write (Hi)'}], 'light_matrix.write("Hi")'],
+   [[{c:'light',t:'turn on [heart]'}], 'light_matrix.show_image(light_matrix.IMAGE_HEART)'],
+   [[{c:'light',t:'set Center Button light to [red]'}], 'light.color(light.POWER, color.RED)'],
+   [[{c:'events',t:'when [left] button pressed',hat:1}], 'await runloop.until(lambda: button.pressed(button.LEFT))'],
+  ];
+  const words = []; LEVELS.forEach(l => (l.vocab || []).forEach(v => { if (!words.some(w => w[0] === v[0])) words.push(v); }));
+  $('#view').innerHTML = `<div class="lv-head"><div><div class="crumb">Keep this open in another tab</div><h1>Scratch → Python cheat sheet</h1></div></div>
+   <section class="card sheet"><table><thead><tr><th>Scratch</th><th>Python</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td><div class="stack">${blocks(r[0])}</div></td><td><pre class="pyshow" data-sh="${i}"></pre></td></tr>`).join('')}</tbody></table></section>
+   <section class="card"><h2>Word bank</h2><div class="vocab">${words.map(v => `<span><b>${esc(v[0])}</b>${esc(v[1])}</span>`).join('')}</div></section>`;
+  document.querySelectorAll('[data-sh]').forEach(el => showCode(el, rows[+el.dataset.sh][1]));
+}
+
+/* ---------- Running ---------- */
+async function doRun(codeOverride, isExample){
+  if (running) return;
+  const l = CUR && CUR.kind === 'level' ? CUR.l : null;
+  const robot = CUR && (CUR.kind === 'play' || (l && l.robot));
+  const code = codeOverride != null ? codeOverride : ED.get();
+  const con = $('#console'); if (!con) return;
+  audio();
+  if (!Py.ready) { con.innerHTML = `<span class="lbl">Output</span><div class="msg tip">Python is still loading. Give it a few seconds and press Run again.</div>`; return; }
+  running = true; ED.clearErr();
+  if (robot) Hub.reset();
+  con.innerHTML = `<span class="lbl">${isExample ? 'Example output' : 'Output'}</span><span id="outTxt"></span>`;
+  const outEl = $('#outTxt');
+  const runBtn = $('#runBtn');
+  runBtn.textContent = '■ Stop'; runBtn.className = 'btn stop'; runBtn.onclick = () => Py.kill('stopped');
+  const check = (!isExample && l) ? l.check : '';
+  const res = await Py.run(code, check, {limit: robot ? 120000 : 10000, onOut: t => { outEl.textContent += t; con.scrollTop = con.scrollHeight; }, onHub: e => Hub.ev(e)});
+  running = false;
+  runBtn.textContent = '▶ Run'; runBtn.className = 'btn run'; runBtn.onclick = () => doRun();
+  const add = h => { con.insertAdjacentHTML('beforeend', h); con.scrollTop = con.scrollHeight; };
+  if (res.notReady) { add(`<div class="msg tip">Python is restarting. Try again in a moment.</div>`); return; }
+  if (res.stopped === 'timeout') { add(`<div class="msg err"><b>Your code ran too long, so I stopped it.</b> Is there a loop that never ends? A while loop needs something inside it that changes, so the condition can become False.</div>`); return; }
+  if (res.stopped) { add(`<div class="msg tip">Stopped.</div>`); return; }
+  if (!outEl.textContent && res.ok) add(`<span class="hint0">${robot ? '(Nothing printed. Watch the hub!)' : '(Your code ran, but nothing was printed. Use print() to show something.)'}</span>`);
+  if (!res.ok && res.error) {
+    const e = res.error;
+    if (!isExample) ED.mark(e.line);
+    add(`<div class="msg err"><b>Bug${e.line ? ' on line ' + e.line : ''}!</b> ${esc(e.friendly)}${e.raw ? `<span class="raw">${esc(e.raw)}</span>` : ''}</div>`);
+  }
+  (res.tips || []).forEach(t => add(`<div class="msg tip"><b>Tip:</b> ${esc(t)}</div>`));
+  if (res.check && l) {
+    if (res.check.passed) win(l, add);
+    else add(`<div class="msg nope"><b>Not yet:</b> ${esc(res.check.msg)}</div>`);
+  }
+  return res;
+}
+function win(l, add){
+  if (!solved(l.id)) {
+    const pts = worth(l);
+    S.earned[l.id] = pts; save();
+    add(`<div class="msg yay"><b>Mission complete! +${pts} points</b></div>`);
+    award(pts, true); renderAll(); showNext(l, true);
+    const w = $('#worth'); if (w) { w.className = 'worth got'; w.textContent = 'Solved · +' + pts; }
+  } else add(`<div class="msg yay"><b>Still works!</b> You already solved this one.</div>`);
+}
+function showNext(l, fresh){
+  const i = LEVELS.indexOf(l), nx = LEVELS.slice(i + 1).find(x => unlocked(x));
+  $('#after').innerHTML = nx ? `<button class="btn blue" id="nextBtn">Next mission: ${esc(nx.title.replace(/^Bonus: /,''))} →</button>` : `<span style="font-weight:800">You finished every mission! Try the Playground.</span>`;
+  const b = $('#nextBtn'); if (b) { b.onclick = () => location.hash = 'l-' + nx.id; if (fresh) b.focus({preventScroll:true}); }
+}
+function award(pts, big){
+  const before = total() - pts;
+  toastMsg('+' + pts + ' points!');
+  if (big) { yay(); confetti(); }
+  renderPlayer();
+  const hit = CONFIG.mysteryAt.find(m => before < m && total() >= m && !S.shown.includes(m));
+  if (hit) { S.shown.push(hit); save(); setTimeout(() => mystery(hit), 1200); }
+}
+function toastMsg(t, plain){ const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; if (plain) { d.style.fontSize = '18px'; d.style.background = 'var(--panel)'; d.style.color = 'var(--ink)'; } document.body.appendChild(d); setTimeout(() => d.remove(), 1900); }
+function confetti(){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#ffd23f','#2350ff','#17c37b','#ff5d73','#8a4bff'];
+  for (let i = 0; i < 70; i++) { const d = document.createElement('div'); d.className = 'conf'; d.style.left = Math.random() * 100 + 'vw'; d.style.background = cols[i % 5]; d.style.animationDelay = Math.random() * 0.4 + 's'; d.style.animationDuration = 1.2 + Math.random() * 0.9 + 's'; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+}
+
+/* ---------- Dialogs ---------- */
+function modal(html, onMount){ const o = $('#overlay'); o.innerHTML = `<div class="ov-wrap"><div class="dialog" role="dialog" aria-modal="true">${html}</div></div>`; onMount && onMount(o); }
+function closeModal(){ $('#overlay').innerHTML = ''; }
+function confirmBox(title, text, yes, fn){
+  modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="after"><button class="btn blue" id="mYes">${esc(yes)}</button><button class="btn ghost" id="mNo">Cancel</button></div>`, () => {
+    $('#mYes').onclick = () => { closeModal(); fn(); }; $('#mNo').onclick = closeModal; $('#mNo').focus(); });
+}
+function mystery(m){
+  yay(); confetti();
+  modal(`<h2>Mystery bonus unlocked!</h2><div class="big-pts">${m}</div><p style="font-size:18px;font-weight:700">You reached ${m} points. Raise your hand and show your teacher this screen!</p><div class="after"><button class="btn yel" id="mOk">Back to coding</button></div>`, () => { $('#mOk').onclick = closeModal; });
+}
+const SWATCH = ['#ffd23f','#ff5d73','#17c37b','#2aa7ff','#b07cff','#ff8a1f'];
+function welcome(){
+  let col = S.color || SWATCH[0];
+  modal(`<h2>Welcome, coder!</h2><p>Today you go from Scratch blocks to real Python. Solve missions, answer quick checks and earn points. Hints cost a few points, so try first!</p>
+   <label for="nm" style="font-weight:800">Your first name</label><input type="text" id="nm" maxlength="20" autocomplete="off" value="${esc(S.name)}">
+   <div style="font-weight:800">Pick your robot color</div><div class="swatches">${SWATCH.map(c => `<button class="sw ${c === col ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Robot color ${c}"></button>`).join('')}</div>
+   <button class="btn blue" id="go" style="width:100%;justify-content:center;font-size:18px">Let's code! →</button>`, o => {
+    o.querySelectorAll('.sw').forEach(b => b.onclick = () => { col = b.dataset.c; o.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)); });
+    const go = () => { const n = $('#nm').value.trim(); if (!n) { $('#nm').focus(); $('#nm').style.borderColor = 'var(--coral)'; return; } S.name = n; S.color = col; save(); closeModal(); renderAll(); audio(); };
+    $('#go').onclick = go; $('#nm').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); setTimeout(() => $('#nm').focus(), 50);
+  });
+}
+function teacher(){
+  modal(`<h2>Teacher tools</h2><label for="pin" style="font-weight:800">PIN</label><input type="password" id="pin" inputmode="numeric" autocomplete="off"><button class="btn blue" id="pinGo">Open</button><button class="btn ghost" id="pinNo" style="margin-left:8px">Close</button>`, () => {
+    const go = () => { if ($('#pin').value === CONFIG.teacherPin) teacherPanel(); else { $('#pin').value = ''; $('#pin').style.borderColor = 'var(--coral)'; } };
+    $('#pinGo').onclick = go; $('#pin').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); $('#pinNo').onclick = closeModal; setTimeout(() => $('#pin').focus(), 50);
+  });
+}
+function teacherPanel(){
+  const n = Object.keys(S.earned).length;
+  modal(`<h2>Teacher tools</h2><p><b>${esc(S.name || 'Player')}</b>: ${total()} points · ${n} of ${LEVELS.length} missions solved · ${S.bonus || 0} bonus points from you.</p>
+   <div style="font-weight:800;margin-top:8px">Give bonus points</div><div class="after" style="margin-top:6px">${[10,25,50,100].map(v => `<button class="btn yel" data-b="${v}">+${v}</button>`).join('')}<button class="btn ghost" data-b="-25">−25</button></div>
+   <div class="after"><button class="btn ghost" id="tUnlock">${S.unlockAll ? 'Lock missions in order again' : 'Unlock every mission'}</button></div>
+   <div class="after"><button class="btn stop" id="tReset">Reset this computer's progress</button><button class="btn ghost" id="tClose">Close</button></div>
+   <p class="small" id="tMsg"></p>`, () => {
+    document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const v = +b.dataset.b; S.bonus = (S.bonus || 0) + v; save(); if (v > 0) award(v, true); else renderAll(); teacherPanel(); });
+    $('#tUnlock').onclick = () => { S.unlockAll = !S.unlockAll; save(); renderAll(); teacherPanel(); };
+    $('#tReset').onclick = () => { S = blank(); save(); shownPts = null; closeModal(); renderAll(); route(); welcome(); };
+    $('#tClose').onclick = closeModal;
+  });
+}
+let clicks = [];
+$('#logo').addEventListener('click', () => { const t = Date.now(); clicks = clicks.filter(c => t - c < 700); clicks.push(t); if (clicks.length >= 3) { clicks = []; teacher(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#overlay').innerHTML && !$('#nm')) closeModal(); });
+
+/* ---------- self test (for the teacher / developer) ---------- */
+window.bbpSelfTest = async function(ids){
+  const out = [];
+  for (const l of LEVELS) {
+    if (ids && !ids.includes(l.id)) continue;
+    if (l.id === 'button') { out.push([l.id, 'skipped (needs button presses)']); continue; }
+    const r = await Py.run(l.solution, l.check, {limit:60000, onOut(){}, onHub(){}});
+    const s = await Py.run(l.starter, l.check, {limit:60000, onOut(){}, onHub(){}});
+    out.push([l.id, r.ok && r.check && r.check.passed ? 'solution passes' : 'SOLUTION FAILS ' + JSON.stringify(r), s.check && s.check.passed ? 'STARTER PASSES (bad)' : 'starter rejected']);
+  }
+  return out;
+};
+window.bbpPy = Py;
+
+/* ---------- boot ---------- */
+window.addEventListener('hashchange', () => { if (running) Py.kill('stopped'); running = false; route(); });
+function boot(){
+  renderAll(); route();
+  if (!S.name) welcome();
+  Py.start();
+}
+boot();
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/runmode/runmode.min.js"></script>
+<script>
+// CodeMirror loads after the app shell so the page appears first; rebuild the current view to upgrade the editor.
+if (window.CodeMirror) { window.dispatchEvent(new HashChangeEvent('hashchange')); }
+</script>
+</body>
+</html>
